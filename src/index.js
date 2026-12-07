@@ -132,9 +132,9 @@ function cfgFor(env, platform) {
 
 async function handleSetup(request, env) {
   const url = new URL(request.url);
-  const platform = url.searchParams.get('platform') || 'tg';
+  const platform = url.searchParams.get('platform');
   const cfg = cfgFor(env, platform);
-  if (!cfg) return new Response('Unknown platform', { status: 400 });
+  if (!cfg) return new Response('Missing/unknown platform', { status: 400 });
 
   const key = request.headers.get('X-Setup-Key');
   if (!cfg.secret || key !== cfg.secret) {

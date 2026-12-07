@@ -30,7 +30,7 @@ npx wrangler secret put WORKER_URL          # e.g. https://helperbot.<subdomain>
 
 # 4. Connect the Telegram webhook (via the worker — no local network needed)
 curl -H "X-Setup-Key: <TG_WEBHOOK_SECRET>" \
-  "https://helperbot.<subdomain>.workers.dev/setup"
+  "https://helperbot.<subdomain>.workers.dev/setup?platform=tg"
 ```
 
 > The worker accepts the webhook at `/webhook` and verifies the
@@ -54,7 +54,7 @@ curl -H "X-Setup-Key: <BALE_WEBHOOK_SECRET>" \
   "https://helperbot.<subdomain>.workers.dev/setup?platform=bale"
 ```
 
-- Both platforms use the same `/setup` endpoint — Telegram without a `platform` param (→ `/webhook`), Bale with `?platform=bale` (→ `/webhook/bale`).
+- Both platforms use the same `/setup` endpoint — Telegram uses `?platform=tg` (→ `/webhook`), Bale `?platform=bale` (→ `/webhook/bale`).
 - Each platform has its own token, secret, and webhook; command handlers are shared.
 - Note: the `/tg` command reads from `t.me/s` (Telegram's public preview); it does not cover Bale channels.
 

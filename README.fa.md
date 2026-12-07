@@ -30,7 +30,7 @@ npx wrangler secret put WORKER_URL          # مثلاً https://helperbot.<subd
 
 # ۴. اتصال وب‌هوک تلگرام (از طریق ورکر — بدون نیاز به شبکه محلی)
 curl -H "X-Setup-Key: <TG_WEBHOOK_SECRET>" \
-  "https://helperbot.<subdomain>.workers.dev/setup"
+  "https://helperbot.<subdomain>.workers.dev/setup?platform=tg"
 ```
 
 > ورکر وب‌هوک را در مسیر `/webhook` با هدر
@@ -54,7 +54,7 @@ curl -H "X-Setup-Key: <BALE_WEBHOOK_SECRET>" \
   "https://helperbot.<subdomain>.workers.dev/setup?platform=bale"
 ```
 
-- هر دو پلتفرم از همان endpoint `/setup` استفاده می‌کنند — تلگرام بدون پارامتر `platform` (→ `/webhook`) و بله با `?platform=bale` (→ `/webhook/bale`).
+- هر دو پلتفرم از همان endpoint `/setup` استفاده می‌کنند — تلگرام با `?platform=tg` (→ `/webhook`) و بله با `?platform=bale` (→ `/webhook/bale`).
 - هر پلتفرم توکن، رمز و وب‌هوک جدا دارد؛ هندلرهای دستورات مشترک‌اند.
 - توجه: دستور `/tg` از `t.me/s` (پیش‌نمای عمومی تلگرام) می‌خواند؛ کانال‌های بله را پوشش نمی‌دهد.
 
