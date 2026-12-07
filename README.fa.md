@@ -18,15 +18,17 @@
 ```bash
 npm install
 
-# ۱. تنظیم سکرت‌ها
+# ۱. تنظیم سکرت‌های لازم قبل از deploy
 npx wrangler secret put TG_BOT_TOKEN        # توکن از BotFather
 npx wrangler secret put TG_WEBHOOK_SECRET   # یک رشته دلخواه
-npx wrangler secret put WORKER_URL          # آدرس ورکر بعد از deploy
 
-# ۲. استقرار
+# ۲. استقرار — ورکر ساخته می‌شود و آدرس آن چاپ می‌شود
 npm run deploy
 
-# ۳. اتصال وب‌هوک تلگرام
+# ۳. حالا آدرسی که در بالا چاپ شد را به‌صورت سکرت بگذار
+npx wrangler secret put WORKER_URL          # مثلاً https://helperbot.<subdomain>.workers.dev
+
+# ۴. اتصال وب‌هوک تلگرام
 TG_BOT_TOKEN=... WORKER_URL=https://helperbot.<subdomain>.workers.dev \
 TG_WEBHOOK_SECRET=... npm run deploy:webhook
 ```

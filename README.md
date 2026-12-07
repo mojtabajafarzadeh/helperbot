@@ -18,15 +18,17 @@ A Telegram/Bale bot running on **Cloudflare Workers** — a bridge between your 
 ```bash
 npm install
 
-# 1. Set secrets
+# 1. Set the secrets needed before deploy
 npx wrangler secret put TG_BOT_TOKEN        # token from BotFather
 npx wrangler secret put TG_WEBHOOK_SECRET   # any random string
-npx wrangler secret put WORKER_URL          # worker URL after deploy
 
-# 2. Deploy
+# 2. Deploy — this creates the worker and prints its URL
 npm run deploy
 
-# 3. Connect the Telegram webhook
+# 3. Now set the worker URL secret with the URL printed above
+npx wrangler secret put WORKER_URL          # e.g. https://helperbot.<subdomain>.workers.dev
+
+# 4. Connect the Telegram webhook
 TG_BOT_TOKEN=... WORKER_URL=https://helperbot.<subdomain>.workers.dev \
 TG_WEBHOOK_SECRET=... npm run deploy:webhook
 ```
