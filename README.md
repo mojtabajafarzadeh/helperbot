@@ -1,77 +1,79 @@
 # helperbot
 
-ربات تلگرام روی **Cloudflare Workers** — پلی بین تلگرام و تعدادی ابزار آنلاین.
+A Telegram/Bale bot running on **Cloudflare Workers** — a bridge between your messenger and a set of online tools.
 
-## دستورات
+🇮🇷 فارسی: [README.fa.md](README.fa.md)
 
-| دستور | کار | مثال |
+## Commands
+
+| Command | What it does | Example |
 | --- | --- | --- |
-| `/dl <لینک>` | دانلود مستقیم فایل | `/dl https://example.com/file.zip` |
-| `/html <آدرس> [تعداد صفحه]` | میرور آفلاین سایت (ZIP، مثل wget) | `/html https://example.com 5` |
-| `/tg <کانال> [تعداد پیام]` | خواندن آخرین پیام‌های کانال عمومی | `/tg varzesh3 40` |
-| `/gh <owner/repo>` | دانلود ریپوی گیت‌هاب (ZIP) | `/gh owner/repo` |
+| `/dl <url>` | Download a file from a direct link | `/dl https://example.com/file.zip` |
+| `/html <url> [pages]` | Offline website mirror (ZIP, wget-style) | `/html https://example.com 5` |
+| `/tg <channel> [count]` | Read latest messages of a public channel | `/tg varzesh3 40` |
+| `/gh <owner/repo>` | Download a GitHub repo (ZIP) | `/gh owner/repo` |
 
-## نصب و استقرار
+## Install & deploy
 
 ```bash
 npm install
 
-# ۱. تنظیم سکرت‌ها
-npx wrangler secret put TG_BOT_TOKEN        # توکن از BotFather
-npx wrangler secret put TG_WEBHOOK_SECRET   # یک رشته دلخواه
-npx wrangler secret put WORKER_URL          # آدرس ورکر بعد از deploy
+# 1. Set secrets
+npx wrangler secret put TG_BOT_TOKEN        # token from BotFather
+npx wrangler secret put TG_WEBHOOK_SECRET   # any random string
+npx wrangler secret put WORKER_URL          # worker URL after deploy
 
-# ۲. استقرار
+# 2. Deploy
 npm run deploy
 
-# ۳. اتصال وب‌هوک تلگرام
+# 3. Connect the Telegram webhook
 TG_BOT_TOKEN=... WORKER_URL=https://helperbot.<subdomain>.workers.dev \
 TG_WEBHOOK_SECRET=... npm run deploy:webhook
 ```
 
-> ورکر وب‌هوک را در مسیر `/webhook` با هدر
-> `X-Telegram-Bot-Api-Secret-Token` می‌پذیرد و در صورت عدم تطابق 401 می‌دهد.
+> The worker accepts the webhook at `/webhook` and verifies the
+> `X-Telegram-Bot-Api-Secret-Token` header, returning 401 on mismatch.
 
-## اتصال هم‌زمان بله (Bale) + تلگرام
+## Bale + Telegram simultaneously
 
-همان ورکر به هر دو پیام‌رسان وصل می‌شود. API بله هم‌ساختار با تلگرام است.
+The same worker serves both messengers. Bale's Bot API is Telegram-compatible.
 
 ```bash
-# سکرت‌های مخصوص بله
-npx wrangler secret put BALE_BOT_TOKEN          # توکن از @BotFather بله
+# Bale-specific secrets
+npx wrangler secret put BALE_BOT_TOKEN          # token from Bale @BotFather
 npx wrangler secret put BALE_WEBHOOK_SECRET
-npx wrangler secret put BALE_WORKER_URL         # همان آدرس ورکر
+npx wrangler secret put BALE_WORKER_URL         # same worker URL
 
-# استقرار (اگر هنوز بعد از تغییرات deploy نکرده‌اید)
+# Deploy (if you haven't after changes)
 npm run deploy
 
-# وب‌هوک بله (از طریق ورکر — بدون نیاز به شبکه محلی)
+# Bale webhook (via the worker — no local network needed)
 curl -H "X-Setup-Key: <BALE_WEBHOOK_SECRET>" \
   "https://helperbot.<subdomain>.workers.dev/setup?platform=bale"
 ```
 
-- مسیر وب‌هوک تلگرام: `/webhook` و بله: `/webhook/bale`.
-- هر پلتفرم توکن، رمز و وب‌هوک جدا دارد؛ هندلرهای دستورات مشترک‌اند.
-- توجه: دستور `/tg` از `t.me/s` (پیش‌نمای عمومی تلگرام) می‌خواند؛ کانال‌های بله را پوشش نمی‌دهد.
+- Telegram webhook path: `/webhook`; Bale: `/webhook/bale`.
+- Each platform has its own token, secret, and webhook; command handlers are shared.
+- Note: the `/tg` command reads from `t.me/s` (Telegram's public preview); it does not cover Bale channels.
 
-## ساختار
+## Structure
 
 ```
 src/
-  index.js              # ورودی وب‌هوک + مسیریابی دستورات
+  index.js              # webhook entry + command routing
   lib/
-    telegram.js         # سرویس API تلگرام (sendMessage/sendDocument)
-    util.js             # پارس دستور، decodeHtml، هلپرها
+    telegram.js         # messenger API client (sendMessage/sendDocument)
+    util.js             # command parsing, decodeHtml, helpers
   handlers/
     dl.js               # /dl
-    html.js             # /html (خزش + زیپ با fflate)
-    tg.js               # /tg (اسکرپ t.me/s)
+    html.js             # /html (crawl + zip with fflate)
+    tg.js               # /tg (t.me/s scraping)
     gh.js               # /gh (codeload)
 ```
 
-## نکات و محدودیت‌ها
+## Notes & limitations
 
-- **میرور HTML**: فقط صفحات HTML هم‌دامنه + لینک‌های داخلی خزش می‌شوند (تعداد صفحه ۱ تا ۱۰). تصاویر/رسانه خزش نمی‌شوند و لینک‌های داخلی در HTML بازنویسی نمی‌شوند (v2).
-- **/tg**: از پیش‌نمای عمومی `t.me/s/<channel>` استفاده می‌کند؛ کانال‌های خصوصی قابل خواندن نیستند.
-- **حجم/محدودیت**: ورکرهای رایگان محدودیت اندازه پاسخ و زمان اجرا دارند؛ فایل‌های خیلی بزرگ ممکن است fail شوند.
-- **/gh**: شاخه پیش‌فرض ریپو به‌صورت خودکار شناسایی می‌شود.
+- **HTML mirror**: only same-origin HTML pages + internal links are crawled (1–10 pages). Images/media are not crawled and internal links are not rewritten in the HTML (v2).
+- **/tg**: uses the public preview `t.me/s/<channel>`; private channels cannot be read.
+- **Size/limits**: free Workers have response-size and execution-time limits; very large files may fail.
+- **/gh**: the repo's default branch is detected automatically.
