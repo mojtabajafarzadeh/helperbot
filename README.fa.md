@@ -28,9 +28,9 @@ npm run deploy
 # ۳. حالا آدرسی که در بالا چاپ شد را به‌صورت سکرت بگذار
 npx wrangler secret put WORKER_URL          # مثلاً https://helperbot.<subdomain>.workers.dev
 
-# ۴. اتصال وب‌هوک تلگرام
-TG_BOT_TOKEN=... WORKER_URL=https://helperbot.<subdomain>.workers.dev \
-TG_WEBHOOK_SECRET=... npm run deploy:webhook
+# ۴. اتصال وب‌هوک تلگرام (از طریق ورکر — بدون نیاز به شبکه محلی)
+curl -H "X-Setup-Key: <TG_WEBHOOK_SECRET>" \
+  "https://helperbot.<subdomain>.workers.dev/setup"
 ```
 
 > ورکر وب‌هوک را در مسیر `/webhook` با هدر
@@ -54,7 +54,7 @@ curl -H "X-Setup-Key: <BALE_WEBHOOK_SECRET>" \
   "https://helperbot.<subdomain>.workers.dev/setup?platform=bale"
 ```
 
-- مسیر وب‌هوک تلگرام: `/webhook` و بله: `/webhook/bale`.
+- هر دو پلتفرم از همان endpoint `/setup` استفاده می‌کنند — تلگرام بدون پارامتر `platform` (→ `/webhook`) و بله با `?platform=bale` (→ `/webhook/bale`).
 - هر پلتفرم توکن، رمز و وب‌هوک جدا دارد؛ هندلرهای دستورات مشترک‌اند.
 - توجه: دستور `/tg` از `t.me/s` (پیش‌نمای عمومی تلگرام) می‌خواند؛ کانال‌های بله را پوشش نمی‌دهد.
 

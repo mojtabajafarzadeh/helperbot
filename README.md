@@ -28,9 +28,9 @@ npm run deploy
 # 3. Now set the worker URL secret with the URL printed above
 npx wrangler secret put WORKER_URL          # e.g. https://helperbot.<subdomain>.workers.dev
 
-# 4. Connect the Telegram webhook
-TG_BOT_TOKEN=... WORKER_URL=https://helperbot.<subdomain>.workers.dev \
-TG_WEBHOOK_SECRET=... npm run deploy:webhook
+# 4. Connect the Telegram webhook (via the worker — no local network needed)
+curl -H "X-Setup-Key: <TG_WEBHOOK_SECRET>" \
+  "https://helperbot.<subdomain>.workers.dev/setup"
 ```
 
 > The worker accepts the webhook at `/webhook` and verifies the
@@ -54,7 +54,7 @@ curl -H "X-Setup-Key: <BALE_WEBHOOK_SECRET>" \
   "https://helperbot.<subdomain>.workers.dev/setup?platform=bale"
 ```
 
-- Telegram webhook path: `/webhook`; Bale: `/webhook/bale`.
+- Both platforms use the same `/setup` endpoint — Telegram without a `platform` param (→ `/webhook`), Bale with `?platform=bale` (→ `/webhook/bale`).
 - Each platform has its own token, secret, and webhook; command handlers are shared.
 - Note: the `/tg` command reads from `t.me/s` (Telegram's public preview); it does not cover Bale channels.
 
