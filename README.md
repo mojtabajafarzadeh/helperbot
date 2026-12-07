@@ -1,0 +1,77 @@
+# helperbot
+
+ربات تلگرام روی **Cloudflare Workers** — پلی بین تلگرام و تعدادی ابزار آنلاین.
+
+## دستورات
+
+| دستور | کار | مثال |
+| --- | --- | --- |
+| `/dl <لینک>` | دانلود مستقیم فایل | `/dl https://example.com/file.zip` |
+| `/html <آدرس> [تعداد صفحه]` | میرور آفلاین سایت (ZIP، مثل wget) | `/html https://example.com 5` |
+| `/tg <کانال> [تعداد پیام]` | خواندن آخرین پیام‌های کانال عمومی | `/tg varzesh3 40` |
+| `/gh <owner/repo>` | دانلود ریپوی گیت‌هاب (ZIP) | `/gh owner/repo` |
+
+## نصب و استقرار
+
+```bash
+npm install
+
+# ۱. تنظیم سکرت‌ها
+npx wrangler secret put TG_BOT_TOKEN        # توکن از BotFather
+npx wrangler secret put TG_WEBHOOK_SECRET   # یک رشته دلخواه
+npx wrangler secret put WORKER_URL          # آدرس ورکر بعد از deploy
+
+# ۲. استقرار
+npm run deploy
+
+# ۳. اتصال وب‌هوک تلگرام
+TG_BOT_TOKEN=... WORKER_URL=https://helperbot.<subdomain>.workers.dev \
+TG_WEBHOOK_SECRET=... npm run deploy:webhook
+```
+
+> ورکر وب‌هوک را در مسیر `/webhook` با هدر
+> `X-Telegram-Bot-Api-Secret-Token` می‌پذیرد و در صورت عدم تطابق 401 می‌دهد.
+
+## اتصال هم‌زمان بله (Bale) + تلگرام
+
+همان ورکر به هر دو پیام‌رسان وصل می‌شود. API بله هم‌ساختار با تلگرام است.
+
+```bash
+# سکرت‌های مخصوص بله
+npx wrangler secret put BALE_BOT_TOKEN          # توکن از @BotFather بله
+npx wrangler secret put BALE_WEBHOOK_SECRET
+npx wrangler secret put BALE_WORKER_URL         # همان آدرس ورکر
+
+# استقرار (اگر هنوز بعد از تغییرات deploy نکرده‌اید)
+npm run deploy
+
+# وب‌هوک بله (از طریق ورکر — بدون نیاز به شبکه محلی)
+curl -H "X-Setup-Key: <BALE_WEBHOOK_SECRET>" \
+  "https://helperbot.<subdomain>.workers.dev/setup?platform=bale"
+```
+
+- مسیر وب‌هوک تلگرام: `/webhook` و بله: `/webhook/bale`.
+- هر پلتفرم توکن، رمز و وب‌هوک جدا دارد؛ هندلرهای دستورات مشترک‌اند.
+- توجه: دستور `/tg` از `t.me/s` (پیش‌نمای عمومی تلگرام) می‌خواند؛ کانال‌های بله را پوشش نمی‌دهد.
+
+## ساختار
+
+```
+src/
+  index.js              # ورودی وب‌هوک + مسیریابی دستورات
+  lib/
+    telegram.js         # سرویس API تلگرام (sendMessage/sendDocument)
+    util.js             # پارس دستور، decodeHtml، هلپرها
+  handlers/
+    dl.js               # /dl
+    html.js             # /html (خزش + زیپ با fflate)
+    tg.js               # /tg (اسکرپ t.me/s)
+    gh.js               # /gh (codeload)
+```
+
+## نکات و محدودیت‌ها
+
+- **میرور HTML**: فقط صفحات HTML هم‌دامنه + لینک‌های داخلی خزش می‌شوند (تعداد صفحه ۱ تا ۱۰). تصاویر/رسانه خزش نمی‌شوند و لینک‌های داخلی در HTML بازنویسی نمی‌شوند (v2).
+- **/tg**: از پیش‌نمای عمومی `t.me/s/<channel>` استفاده می‌کند؛ کانال‌های خصوصی قابل خواندن نیستند.
+- **حجم/محدودیت**: ورکرهای رایگان محدودیت اندازه پاسخ و زمان اجرا دارند؛ فایل‌های خیلی بزرگ ممکن است fail شوند.
+- **/gh**: شاخه پیش‌فرض ریپو به‌صورت خودکار شناسایی می‌شود.
