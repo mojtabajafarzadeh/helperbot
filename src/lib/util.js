@@ -8,8 +8,9 @@ export function parseCommand(text) {
 
   if (name === 'html') {
     const parts = rest.split(/\s+/);
-    const depth = parts[1] ? clampInt(parts[1], 1, 10, 1) : 1;
-    return { name, args: { url: parts[0], depth } };
+    // The number is the maximum number of pages to save, not a crawl depth.
+    const pages = parts[1] ? clampInt(parts[1], 1, 10, 1) : 1;
+    return { name, args: { url: parts[0], pages } };
   }
 
   if (name === 'tg') {

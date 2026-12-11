@@ -1,36 +1,62 @@
 import { zipSync } from 'fflate';
 import { safeName } from '../lib/util.js';
-import { fetchChecked } from '../lib/net.js';
+import {
+  fetchChecked,
+  makeBudget,
+  readLimited,
+  BudgetError,
+  MAX_UPLOAD_BYTES,
+} from '../lib/net.js';
+
+// Limits for one /html run. Workers Free allows 50 subrequests per invocation, and
+// every fetch (redirects included) counts, so the fetch budget is kept below that,
+// with room left for the messenger calls. Total bytes keep the zip within upload size.
+const MAX_FETCHES = 30;
+const MAX_TOTAL_BYTES = Math.floor(MAX_UPLOAD_BYTES * 0.8);
 
 export async function handleHtml(client, chatId, cmd, opts = {}) {
   const base = new URL(cmd.args.url);
-  const maxDepth = cmd.args.depth;
+  const maxPages = cmd.args.pages;
 
   const files = {};
   const visited = new Set();
-  const queue = [{ url: base.toString(), depth: 1 }];
+  const queue = [base.toString()];
+  const budget = makeBudget(MAX_FETCHES);
+  let totalBytes = 0;
 
-  while (queue.length) {
-    const { url, depth } = queue.shift();
-    if (depth > maxDepth || visited.has(url)) continue;
+  while (queue.length && Object.keys(files).length < maxPages) {
+    const url = queue.shift();
+    if (visited.has(url)) continue;
     visited.add(url);
 
     let res;
     try {
-      ({ res } = await fetchChecked(url, { guard: !!opts.guard, selfHost: opts.selfHost }));
-    } catch {
+      ({ res } = await fetchChecked(url, {
+        guard: !!opts.guard,
+        selfHost: opts.selfHost,
+        budget,
+      }));
+    } catch (e) {
+      // Budget exhaustion ends the crawl; other failures skip this page.
+      if (e instanceof BudgetError) break;
       continue;
     }
     if (!res.ok) continue;
 
     const ct = res.headers.get('content-type') || '';
-    const bytes = new Uint8Array(await res.arrayBuffer());
+    let bytes;
+    try {
+      bytes = await readLimited(res, MAX_TOTAL_BYTES - totalBytes);
+    } catch {
+      break; // total byte cap reached
+    }
+    totalBytes += bytes.byteLength;
     files[pathFor(url, files)] = bytes;
 
     if (!ct.includes('text/html')) continue;
     const html = new TextDecoder().decode(bytes);
     for (const link of extractInternalLinks(html, base)) {
-      if (!visited.has(link)) queue.push({ url: link, depth: depth + 1 });
+      if (!visited.has(link)) queue.push(link);
     }
   }
 
@@ -44,7 +70,7 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
     chatId,
     zip,
     name,
-    `صفحات خزش‌شده: ${visited.size}`
+    `صفحات ذخیره‌شده: ${Object.keys(files).length} از ${maxPages}`
   );
 }
 
