@@ -13,6 +13,8 @@ import {
 // with room left for the messenger calls. Total bytes keep the zip within upload size.
 const MAX_FETCHES = 30;
 const MAX_TOTAL_BYTES = Math.floor(MAX_UPLOAD_BYTES * 0.8);
+// Static files: fetched after the requested pages, with whatever budget is left.
+const ASSET_RE = /\.(css|js|mjs|map|json|woff2?|ttf|eot)$/i;
 
 export async function handleHtml(client, chatId, cmd, opts = {}) {
   let base;
@@ -28,7 +30,13 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
 
   const files = {};
   const visited = new Set();
-  const queue = [base.toString()];
+  // Two frontiers over one budget: the requested pages go first, so a <head> full of
+  // stylesheets and scripts cannot starve the page quota; assets get what is left.
+  const pageQueue = [base.toString()];
+  const assetQueue = [];
+  // Final URLs already processed. An alias that redirects to a page that was already
+  // stored is not stored, counted or crawled a second time.
+  const savedFinal = new Set();
   const budget = makeBudget(MAX_FETCHES);
   let totalBytes = 0;
   // Only text/html responses use the page quota. CSS/JS assets are still saved within
@@ -39,7 +47,12 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
   // the crawl.
   let crawlBase = null;
 
-  while (queue.length && pages < maxPages) {
+  while (pageQueue.length || assetQueue.length) {
+    // Pages first. Assets are drained only once no page is waiting or the quota is full.
+    const fromAssets = pageQueue.length === 0 || pages >= maxPages;
+    const queue = fromAssets ? assetQueue : pageQueue;
+    if (!queue.length) break;
+
     const url = queue.shift();
     if (visited.has(url)) continue;
     visited.add(url);
@@ -57,11 +70,20 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
       if (e instanceof BudgetError) break;
       continue;
     }
-    visited.add(finalUrl.toString());
     if (!crawlBase) crawlBase = finalUrl;
+
+    // A redirect can land on a page already stored: skip it before reading the body,
+    // storing it, counting it or crawling its links again.
+    const finalKey = finalUrl.toString();
+    if (savedFinal.has(finalKey)) continue;
+    savedFinal.add(finalKey);
+    visited.add(finalKey);
     if (!res.ok) continue;
 
-    const ct = res.headers.get('content-type') || '';
+    const isHtml = (res.headers.get('content-type') || '').includes('text/html');
+    // An asset that turns out to be a page must not push past the requested pages.
+    if (isHtml && pages >= maxPages) continue;
+
     let bytes;
     try {
       bytes = await readLimited(res, MAX_TOTAL_BYTES - totalBytes);
@@ -72,12 +94,14 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
     // Saved under the path after redirects: /dir → /dir/ becomes dir/index.html.
     files[pathFor(finalUrl, files)] = bytes;
 
-    if (!ct.includes('text/html')) continue;
+    if (!isHtml) continue;
     pages++;
     const html = new TextDecoder().decode(bytes);
     // Relative links are resolved against the page they appear on, not the start URL.
     for (const link of extractInternalLinks(html, finalUrl, crawlBase)) {
-      if (!visited.has(link)) queue.push(link);
+      if (visited.has(link)) continue;
+      if (ASSET_RE.test(new URL(link).pathname)) assetQueue.push(link);
+      else pageQueue.push(link);
     }
   }
 

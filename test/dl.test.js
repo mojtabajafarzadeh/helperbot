@@ -64,4 +64,13 @@ describe('/dl file name', () => {
     await handleDl(client, 1, cmd('https://example.com/archive.zip'), {});
     expect(uploadedName(client)).toBe('archive.zip');
   });
+
+  it('falls back to "file" when the header name is only dots', async () => {
+    fetchMock.mockResolvedValue(
+      file('x', { 'content-disposition': 'attachment; filename=".."' })
+    );
+    const client = fakeClient();
+    await handleDl(client, 1, cmd(), {});
+    expect(uploadedName(client)).toBe('file');
+  });
 });

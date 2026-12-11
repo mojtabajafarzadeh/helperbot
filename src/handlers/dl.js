@@ -41,9 +41,10 @@ export async function handleDl(client, chatId, cmd, opts = {}) {
 // URL (after redirects) is used, so /download?id=1 → /files/report.pdf is named right.
 function fileName(res, finalUrl) {
   const fromHeader = contentDispositionName(res.headers.get('content-disposition') || '');
-  if (fromHeader) return safeName(fromHeader);
   const last = finalUrl.pathname.split('/').pop() || '';
-  return safeName(percentDecode(last));
+  const name = safeName(fromHeader || percentDecode(last));
+  // A name made only of dots (a header of "..") is not a usable file name.
+  return /^\.+$/.test(name) ? 'file' : name;
 }
 
 // Supports both filename="…" and the RFC 5987 form filename*=UTF-8''…

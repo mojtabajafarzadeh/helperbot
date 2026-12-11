@@ -189,3 +189,93 @@ describe('/html input validation', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe('/html redirect deduplication', () => {
+  it('saves and counts a page once when links redirect to it', async () => {
+    serveSite({
+      [`${BASE}/real`]: html('<a href="/x">x</a><a href="/y">y</a>'),
+      [`${BASE}/x`]: new Response(null, { status: 301, headers: { location: '/real' } }),
+      [`${BASE}/y`]: new Response(null, { status: 302, headers: { location: '/real' } }),
+    });
+    const client = fakeClient();
+    await handleHtml(client, 1, { name: 'html', args: { url: `${BASE}/real`, pages: 5 } }, {});
+    const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1]));
+    expect(names).toEqual(['real']);
+    expect(client.sendDocumentBytes.mock.calls[0][3]).toContain('1 از 5');
+    // Each alias costs a fetch plus its redirect hop (/real, /x, /real, /y, /real),
+    // but the page body is stored and counted only once.
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
+  it('keeps distinct final URLs that map to the same path', async () => {
+    serveSite({
+      [`${BASE}/dir`]: new Response(null, { status: 301, headers: { location: '/dir/' } }),
+      [`${BASE}/dir/`]: html('<a href="/dir/index.html">same page</a>'),
+      [`${BASE}/dir/index.html`]: html('INDEX'),
+    });
+    const client = fakeClient();
+    await handleHtml(client, 1, { name: 'html', args: { url: `${BASE}/dir`, pages: 5 } }, {});
+    const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1])).sort();
+    expect(names).toEqual(['dir/index.html', 'dir/index.html-1']);
+    expect(client.sendDocumentBytes.mock.calls[0][3]).toContain('2 از 5');
+  });
+});
+
+describe('/html page and asset priority', () => {
+  it('crawls the requested pages before spending the budget on assets', async () => {
+    const site = {};
+    let head = '';
+    for (let i = 1; i <= 25; i++) {
+      head += `<link href="/s${i}.css">`;
+      site[`${BASE}/s${i}.css`] = new Response('body{}', {
+        headers: { 'content-type': 'text/css' },
+      });
+    }
+    let body = '';
+    for (let i = 1; i <= 9; i++) {
+      body += `<a href="/p${i}">p</a>`;
+      site[`${BASE}/p${i}`] = html(`P${i}`);
+    }
+    site[`${BASE}/`] = html(head + body);
+    serveSite(site);
+
+    const client = fakeClient();
+    await handleHtml(client, 1, { name: 'html', args: { url: BASE, pages: 10 } }, {});
+    const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1]));
+    expect(names.filter((n) => !n.endsWith('.css'))).toHaveLength(10);
+    expect(names.some((n) => n.endsWith('.css'))).toBe(true);
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(30);
+    expect(client.sendDocumentBytes.mock.calls[0][3]).toContain('10 از 10');
+  });
+
+  it('still saves assets on a page-light site', async () => {
+    serveSite({
+      [`${BASE}/`]: html(
+        '<link href="/style.css"><script src="/app.js"></script><a href="/a">a</a>'
+      ),
+      [`${BASE}/style.css`]: new Response('body{}', {
+        headers: { 'content-type': 'text/css' },
+      }),
+      [`${BASE}/app.js`]: new Response('x', {
+        headers: { 'content-type': 'text/javascript' },
+      }),
+      [`${BASE}/a`]: html('A'),
+    });
+    const client = fakeClient();
+    await handleHtml(client, 1, { name: 'html', args: { url: BASE, pages: 5 } }, {});
+    const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1])).sort();
+    expect(names).toEqual(['a', 'app.js', 'index.html', 'style.css']);
+    expect(client.sendDocumentBytes.mock.calls[0][3]).toContain('2 از 5');
+  });
+
+  it('still sends what it collected when the budget runs out on assets', async () => {
+    let head = '';
+    for (let i = 0; i < 40; i++) head += `<link href="/a${i}.css">`;
+    serveSite({ [`${BASE}/`]: html(head) });
+    const client = fakeClient();
+    await handleHtml(client, 1, { name: 'html', args: { url: BASE, pages: 3 } }, {});
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(30);
+    const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1]));
+    expect(names).toEqual(['index.html']);
+  });
+});
