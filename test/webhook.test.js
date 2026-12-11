@@ -1,19 +1,21 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
+import { fakeQueue } from './helpers.js';
 
 const BASE = 'https://helperbot.example.workers.dev';
-const env = {
+
+const makeEnv = () => ({
   TG_BOT_TOKEN: 'tg-token',
   TG_WEBHOOK_SECRET: 'tg-secret',
   WORKER_URL: BASE,
   BALE_BOT_TOKEN: 'bale-token',
   BALE_WEBHOOK_SECRET: 'bale-secret',
   BALE_WORKER_URL: BASE,
-  // The test sender (user 42) is listed so private mode lets /start through.
   ADMIN_TG_IDS: '42',
   ADMIN_BALE_IDS: '42',
   BOT_KV: { get: async () => null, put: async () => {} },
-};
+  UPDATES: fakeQueue(),
+});
 
 const json = (body) =>
   new Response(JSON.stringify(body), {
@@ -30,7 +32,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function postUpdate(path, text, headers = {}) {
+function postUpdate(env, path, text, headers = {}) {
   return worker.fetch(
     new Request(`${BASE}${path}`, {
       method: 'POST',
@@ -45,38 +47,66 @@ function postUpdate(path, text, headers = {}) {
 }
 
 describe('Telegram webhook', () => {
-  it('accepts an update with the correct secret header', async () => {
-    const res = await postUpdate('/webhook', '/start', {
+  it('accepts an update with the correct secret header and enqueues it', async () => {
+    const env = makeEnv();
+    const res = await postUpdate(env, '/webhook', '/start', {
       'X-Telegram-Bot-Api-Secret-Token': 'tg-secret',
     });
     expect(res.status).toBe(200);
-    expect(fetchMock.mock.calls[0][0]).toContain('api.telegram.org/bottg-token/sendMessage');
+    expect(env.UPDATES.sent).toHaveLength(1);
+    expect(env.UPDATES.sent[0]).toMatchObject({ platform: 'tg', updateId: 1, chatId: 42, text: '/start' });
+    // Nothing is sent to the messenger during the webhook itself.
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('rejects an update without the secret header', async () => {
-    const res = await postUpdate('/webhook', '/start');
+    const env = makeEnv();
+    const res = await postUpdate(env, '/webhook', '/start');
     expect(res.status).toBe(401);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(env.UPDATES.sent).toHaveLength(0);
   });
 });
 
 describe('Bale webhook', () => {
   it('accepts an update on the secret path with no header', async () => {
-    const res = await postUpdate('/webhook/bale/bale-secret', '/start');
+    const env = makeEnv();
+    const res = await postUpdate(env, '/webhook/bale/bale-secret', '/start');
     expect(res.status).toBe(200);
-    expect(fetchMock.mock.calls[0][0]).toBe('https://tapi.bale.ai/botbale-token/sendMessage');
+    expect(env.UPDATES.sent[0]).toMatchObject({ platform: 'bale' });
   });
 
   it('rejects a wrong secret in the path', async () => {
-    const res = await postUpdate('/webhook/bale/wrong-secret', '/start');
+    const env = makeEnv();
+    const res = await postUpdate(env, '/webhook/bale/wrong-secret', '/start');
     expect(res.status).toBe(401);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(env.UPDATES.sent).toHaveLength(0);
   });
 
   it('does not route the bare /webhook/bale path', async () => {
-    const res = await postUpdate('/webhook/bale', '/start');
+    const env = makeEnv();
+    const res = await postUpdate(env, '/webhook/bale', '/start');
     expect(res.status).toBe(404);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(env.UPDATES.sent).toHaveLength(0);
+  });
+});
+
+describe('enqueueing', () => {
+  it('ignores plain chat text without queueing it', async () => {
+    const env = makeEnv();
+    const res = await postUpdate(env, '/webhook/bale/bale-secret', 'hello');
+    expect(res.status).toBe(200);
+    expect(env.UPDATES.sent).toHaveLength(0);
+  });
+
+  it('returns 503 when the queue is unavailable, so the platform redelivers', async () => {
+    const env = makeEnv();
+    env.UPDATES = {
+      send: async () => {
+        throw new Error('queue down');
+      },
+    };
+    const res = await postUpdate(env, '/webhook/bale/bale-secret', '/start');
+    expect(res.status).toBe(503);
   });
 });
 
@@ -84,7 +114,7 @@ describe('/setup', () => {
   it('registers Bale with the secret in the path and no secret_token', async () => {
     const res = await worker.fetch(
       new Request(`${BASE}/setup?platform=bale`, { headers: { 'X-Setup-Key': 'bale-secret' } }),
-      env
+      makeEnv()
     );
     expect(res.status).toBe(200);
     const [url, init] = fetchMock.mock.calls[0];
@@ -95,7 +125,7 @@ describe('/setup', () => {
   it('registers Telegram with the secret token', async () => {
     await worker.fetch(
       new Request(`${BASE}/setup?platform=tg`, { headers: { 'X-Setup-Key': 'tg-secret' } }),
-      env
+      makeEnv()
     );
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://api.telegram.org/bottg-token/setWebhook');
@@ -105,7 +135,7 @@ describe('/setup', () => {
   it('rejects a wrong setup key', async () => {
     const res = await worker.fetch(
       new Request(`${BASE}/setup?platform=bale`, { headers: { 'X-Setup-Key': 'nope' } }),
-      env
+      makeEnv()
     );
     expect(res.status).toBe(401);
     expect(fetchMock).not.toHaveBeenCalled();

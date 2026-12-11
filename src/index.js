@@ -1,63 +1,12 @@
-import { handleDl } from './handlers/dl.js';
-import { handleHtml } from './handlers/html.js';
-import { handleTg } from './handlers/tg.js';
-import { handleGh } from './handlers/gh.js';
-import { makeClient, TELEGRAM_API, BALE_API } from './lib/telegram.js';
-import { parseCommand, safeEqual } from './lib/util.js';
-import {
-  MODES,
-  getMode,
-  setMode,
-  isAdmin,
-  isAllowed,
-  checkRateLimit,
-} from './lib/access.js';
+import { PLATFORMS, webhookPath } from './lib/platforms.js';
+import { processUpdate } from './lib/dispatch.js';
+import { safeEqual } from './lib/util.js';
 
-const WELCOME = `🤖 *به ربات دستیار خوش آمدید!
-
-1️⃣ دانلود فایل از لینک مستقیم:
-/dl https://example.com/file.zip
-
-2️⃣ میرور آفلاین وب‌سایت (مشابه wget به صورت ZIP):
-/html https://example.com
-🔹 تعیین تعداد صفحات خزش (۱ تا ۱۰ صفحه):
-/html https://example.com 5
-
-3️⃣ خواندن پیام‌های آخر کانال تلگرام:
-/tg varzesh3
-🔹 تعیین تعداد پیام (۱ تا ۱۰۰ پیام):
-/tg varzesh3 40
-
-4️⃣ کلون ریپوی گیت‌هاب (فایل ZIP):*
-/gh owner/repo`;
-
-const MODE_FA = { private: 'خصوصی', public: 'عمومی' };
-// Commands that do outbound work and therefore count against the public-mode rate limit.
-const RATE_LIMITED = new Set(['dl', 'html', 'tg', 'gh']);
-
-const PLATFORMS = {
-  tg: {
-    secret: 'TG_WEBHOOK_SECRET',
-    token: 'TG_BOT_TOKEN',
-    url: 'WORKER_URL',
-    api: TELEGRAM_API,
-  },
-  bale: {
-    secret: 'BALE_WEBHOOK_SECRET',
-    token: 'BALE_BOT_TOKEN',
-    url: 'BALE_WORKER_URL',
-    api: BALE_API,
-  },
-};
-
-// Telegram: POST /webhook, checked against the X-Telegram-Bot-Api-Secret-Token header.
-// Bale: POST /webhook/bale/<secret>. Bale's setWebhook accepts only a url (its docs
-// define no secret-token header), so the secret is carried in the path.
-function webhookPath(platform, secret) {
-  return platform === 'bale' ? `/webhook/bale/${encodeURIComponent(secret)}` : '/webhook';
-}
+// Deliveries per update before it is dropped. Failed runs are retried with a growing delay.
+const MAX_ATTEMPTS = 3;
 
 export default {
+  // Webhook: validate the request, enqueue the update, return 200 at once.
   async fetch(request, env) {
     const url = new URL(request.url);
 
@@ -72,6 +21,23 @@ export default {
     if (!platform) return new Response('Not found', { status: 404 });
 
     return handleWebhook(request, env, platform, url);
+  },
+
+  // Consumer: runs each queued update in its own invocation.
+  async queue(batch, env) {
+    for (const message of batch.messages) {
+      try {
+        await processUpdate(env, message.body);
+        message.ack();
+      } catch (e) {
+        console.error('update failed', e);
+        if (message.attempts < MAX_ATTEMPTS) {
+          message.retry({ delaySeconds: 10 * message.attempts });
+        } else {
+          message.ack();
+        }
+      }
+    }
   },
 };
 
@@ -94,110 +60,27 @@ async function handleWebhook(request, env, platform, url) {
   }
 
   const msg = update?.message;
-  if (!msg || !msg.text) return new Response('OK');
+  if (!msg?.text || !msg.chat) return new Response('OK');
 
   const text = msg.text.trim();
   if (!text.startsWith('/')) return new Response('OK');
 
-  const chatId = msg.chat.id;
-  const userId = msg.from?.id ?? null;
-  const client = makeClient(cfg.api, env[cfg.token]);
-  const word = text.split(/\s+/)[0].toLowerCase().split('@')[0];
-
-  // /id answers everyone, in both modes.
-  if (word === '/id') {
-    await client.sendText(chatId, `شناسه شما: ${userId ?? 'نامشخص'}`);
-    return new Response('OK');
-  }
-
-  // Private mode: unlisted users get no reply and trigger no outbound work.
-  const mode = await getMode(env, platform);
-  const admin = isAdmin(env, platform, userId);
-  if (mode === 'private' && !isAllowed(env, platform, userId)) {
-    return new Response('OK');
-  }
-
-  if (word === '/mode') {
-    await handleModeCommand(client, chatId, env, platform, admin, text);
-    return new Response('OK');
-  }
-
-  const lower = text.toLowerCase();
-  if (lower === '/start' || lower.startsWith('/start ')) {
-    await client.sendText(chatId, WELCOME, 'Markdown');
-    return new Response('OK');
-  }
-
-  const cmd = parseCommand(text);
-
-  if (!cmd) {
-    await client.sendText(
-      chatId,
-      'فرمت دستور درست نیست. راهنما:\n/dl <لینک>\n/html <آدرس> [تعداد صفحه 1-10]\n/tg <کانال> [تعداد پیام 1-100]\n/gh <owner/repo>'
-    );
-    return new Response('OK');
-  }
-
-  if (mode === 'public' && !admin && RATE_LIMITED.has(cmd.name)) {
-    const rl = await checkRateLimit(env, platform, String(userId ?? chatId));
-    if (!rl.allowed) {
-      await client.sendText(
-        chatId,
-        `محدودیت نرخ: در هر ساعت حداکثر ${rl.limit} درخواست مجاز است. لطفاً بعداً دوباره تلاش کنید.`
-      );
-      return new Response('OK');
-    }
-  }
-
-  // In public mode, /dl and /html refuse private and self-hosted targets.
-  const opts = { guard: mode === 'public', selfHost: url.hostname };
-
+  const job = {
+    platform,
+    updateId: typeof update.update_id === 'number' ? update.update_id : null,
+    chatId: msg.chat.id,
+    userId: msg.from?.id ?? null,
+    text,
+    selfHost: url.hostname,
+  };
   try {
-    switch (cmd.name) {
-      case 'dl':
-        await handleDl(client, chatId, cmd, opts);
-        break;
-      case 'html':
-        await handleHtml(client, chatId, cmd, opts);
-        break;
-      case 'tg':
-        await handleTg(client, chatId, cmd);
-        break;
-      case 'gh':
-        await handleGh(client, chatId, cmd);
-        break;
-      default:
-        await client.sendText(chatId, 'دستور ناشناخته.');
-    }
+    await env.UPDATES.send(job);
   } catch (e) {
-    console.error('handler error', e);
-    await client.sendText(chatId, `خطا: ${e.message}`);
+    // 503 makes the platform redeliver the update later.
+    console.error('enqueue failed', e);
+    return new Response('Queue unavailable', { status: 503 });
   }
-
   return new Response('OK');
-}
-
-async function handleModeCommand(client, chatId, env, platform, admin, text) {
-  if (!admin) return client.sendText(chatId, 'این دستور فقط برای مدیران است.');
-
-  const arg = text.split(/\s+/)[1]?.toLowerCase();
-  if (!arg) {
-    const mode = await getMode(env, platform);
-    return client.sendText(
-      chatId,
-      `حالت فعلی: ${MODE_FA[mode]}\nبرای تغییر: /mode public یا /mode private`
-    );
-  }
-  if (!MODES.includes(arg)) {
-    return client.sendText(chatId, 'حالت نامعتبر است. از /mode public یا /mode private استفاده کنید.');
-  }
-  try {
-    await setMode(env, platform, arg);
-  } catch (e) {
-    console.error('setMode failed', e);
-    return client.sendText(chatId, 'ذخیره حالت ناموفق بود. لطفاً بعداً دوباره تلاش کنید.');
-  }
-  return client.sendText(chatId, `حالت به ${MODE_FA[arg]} تغییر کرد.`);
 }
 
 async function handleSetup(request, env) {

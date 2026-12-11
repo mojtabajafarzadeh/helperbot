@@ -60,6 +60,19 @@ curl -H "X-Setup-Key: <BALE_WEBHOOK_SECRET>" \
 - Each platform has its own token, secret, and webhook; command handlers are shared.
 - Note: the `/tg` command reads from `t.me/s` (Telegram's public preview); it does not cover Bale channels.
 
+## Background processing
+
+The webhook checks the request, puts the command on a Cloudflare Queue and returns 200 at once, so slow downloads never hold the webhook open. The queue consumer runs the command and sends a short "processing" message first.
+
+```bash
+npx wrangler queues create helperbot-updates   # once, before deploy
+```
+
+- A redelivered update (same platform and `update_id`) is not run again once it has finished. This uses `BOT_KV`; without the namespace, every delivery runs.
+- A failed run is retried twice (after 10 s and 20 s), then dropped.
+- Each consumer invocation handles one update (`max_batch_size = 1`).
+- If the queue is unavailable, the webhook returns 503 so the messenger redelivers the update.
+
 ## Access control
 
 - **Modes** (stored in Workers KV, per platform, switched without redeploying): `private` (default) serves only admins and allowed users; unlisted users get no reply. `public` serves everyone.

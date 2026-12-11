@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
+import { fakeQueue, deliverAll, nextUpdateId } from './helpers.js';
 
 const BASE = 'https://helperbot.example.workers.dev';
 const ADMIN = 1;
@@ -27,6 +28,7 @@ function makeEnv(extra = {}) {
     ADMIN_TG_IDS: String(ADMIN),
     ALLOWED_TG_IDS: String(USER),
     BOT_KV: fakeKV(),
+    UPDATES: fakeQueue(),
     RATE_LIMIT_PER_HOUR: '10',
     ...extra,
   };
@@ -56,8 +58,8 @@ const replies = () =>
     .filter((c) => String(c[0]).includes('/sendMessage'))
     .map((c) => JSON.parse(c[1].body).text);
 
-function send(env, text, userId = STRANGER) {
-  return worker.fetch(
+async function send(env, text, userId = STRANGER) {
+  const res = await worker.fetch(
     new Request(`${BASE}/webhook`, {
       method: 'POST',
       headers: {
@@ -65,12 +67,14 @@ function send(env, text, userId = STRANGER) {
         'X-Telegram-Bot-Api-Secret-Token': 'tg-secret',
       },
       body: JSON.stringify({
-        update_id: 1,
+        update_id: nextUpdateId(),
         message: { message_id: 1, chat: { id: 100 }, from: { id: userId }, text },
       }),
     }),
     env
   );
+  await deliverAll(worker, env);
+  return res;
 }
 
 describe('private mode (default)', () => {
