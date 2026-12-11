@@ -1,4 +1,4 @@
-import { MAX_UPLOAD_BYTES, TooLargeError } from './net.js';
+import { MAX_UPLOAD_BYTES, TooLargeError, partsSize } from './net.js';
 
 export const TELEGRAM_API = 'https://api.telegram.org';
 export const BALE_API = 'https://tapi.bale.ai';
@@ -47,13 +47,16 @@ export function makeClient(apiBase, token) {
     }
   }
 
+  // data: one Uint8Array, or the chunks from readLimitedParts (used as they are, so the
+  // file is not joined into another copy first).
   async function sendDocumentBytes(chatId, data, filename, caption) {
-    if (data.byteLength > MAX_UPLOAD_BYTES) throw new TooLargeError();
+    const parts = Array.isArray(data) ? data : [data];
+    if (partsSize(parts) > MAX_UPLOAD_BYTES) throw new TooLargeError();
     const fd = new FormData();
     fd.append('chat_id', String(chatId));
     fd.append(
       'document',
-      new Blob([data], { type: 'application/octet-stream' }),
+      new Blob(parts, { type: 'application/octet-stream' }),
       filename
     );
     if (caption) fd.append('caption', String(caption));

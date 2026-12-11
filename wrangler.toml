@@ -5,7 +5,11 @@ compatibility_date = "2024-11-01"
 # Background processing (task 3). Create the queue once:
 #   npx wrangler queues create helperbot-updates
 # The webhook enqueues each command; the consumer runs it. max_batch_size = 1 keeps
-# each update's CPU time separate (the default CPU limit is 30 s on Workers Paid).
+# each update's CPU time separate. Queues on Workers Free: 10,000 operations/day and
+# 24 h retention. Each update costs about 3 operations (write, read, delete), so the
+# free daily allowance covers roughly 3,000 updates. Workers Paid adds 1M operations/month.
+# CPU limit: 10 ms on Free (HTTP requests); /html, /tg and /dl need more on Paid.
+# The consumer default is 30 s on Paid; raise it with limits.cpu_ms if needed.
 [[queues.producers]]
 queue = "helperbot-updates"
 binding = "UPDATES"

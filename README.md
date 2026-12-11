@@ -79,7 +79,8 @@ npx wrangler queues create helperbot-updates   # once, before deploy
 - **Who is who**: `ADMIN_TG_IDS`, `ALLOWED_TG_IDS`, `ADMIN_BALE_IDS`, `ALLOWED_BALE_IDS` in `wrangler.toml` `[vars]` (comma-separated IDs). Admins are always allowed. Send `/id` to the bot to see your ID; it works in both modes.
 - **Admin commands**: `/mode` shows the mode, `/mode public` and `/mode private` change it.
 - **Public mode**: each non-admin gets `RATE_LIMIT_PER_HOUR` requests per hour (default 10) for `/dl`, `/html`, `/tg` and `/gh`. `/dl` and `/html` refuse localhost, private IP ranges and the Worker's own hostname, including after redirects.
-- **Setup**: create the KV namespace with `npx wrangler kv namespace create BOT_KV` and uncomment the `[[kv_namespaces]]` block in `wrangler.toml`. Free Workers KV allows 1,000 writes per day; public-mode rate limiting writes one key per counted request.
+- **Setup**: create the KV namespace with `npx wrangler kv namespace create BOT_KV` and uncomment the `[[kv_namespaces]]` block in `wrangler.toml`. Workers KV Free allows 1,000 writes per day (checked on Cloudflare's limits page), and both dedupe and public-mode rate limiting write per command, so a busy bot will need the Paid plan.
+- **Plans**: Queues on Workers Free allow 10,000 operations per day with 24 h retention; each update uses about 3 operations. The Workers Free CPU limit is 10 ms per request, which `/html`, `/tg` and `/dl` may exceed on large pages. Workers Paid lifts both limits. Check the current numbers before you deploy.
 
 ## Structure
 

@@ -87,19 +87,19 @@ export class TooLargeError extends Error {
   }
 }
 
-// Reads a response body into memory, aborting once it passes max bytes. Content-Length
+// Reads a response body as chunks, aborting once it passes max bytes. Content-Length
 // is checked first, but it can be missing or wrong, so the bytes are also counted as
-// they arrive.
-export async function readLimited(res, max = MAX_UPLOAD_BYTES) {
+// they arrive. The chunks are returned unjoined, so the file is not copied here.
+export async function readLimitedParts(res, max = MAX_UPLOAD_BYTES) {
   const declared = Number(res.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > max) {
     await res.body?.cancel();
     throw new TooLargeError();
   }
-  if (!res.body) return new Uint8Array(0);
+  if (!res.body) return [];
 
   const reader = res.body.getReader();
-  const chunks = [];
+  const parts = [];
   let total = 0;
   for (;;) {
     const { done, value } = await reader.read();
@@ -109,14 +109,23 @@ export async function readLimited(res, max = MAX_UPLOAD_BYTES) {
       await reader.cancel();
       throw new TooLargeError();
     }
-    chunks.push(value);
+    parts.push(value);
   }
+  return parts;
+}
 
-  const out = new Uint8Array(total);
+export function partsSize(parts) {
+  return parts.reduce((n, p) => n + p.byteLength, 0);
+}
+
+// Same limits as readLimitedParts, joined into one array (for small bodies such as pages).
+export async function readLimited(res, max = MAX_UPLOAD_BYTES) {
+  const parts = await readLimitedParts(res, max);
+  const out = new Uint8Array(partsSize(parts));
   let offset = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, offset);
-    offset += chunk.byteLength;
+  for (const p of parts) {
+    out.set(p, offset);
+    offset += p.byteLength;
   }
   return out;
 }

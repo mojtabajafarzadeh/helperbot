@@ -174,11 +174,20 @@ describe('public mode', () => {
   });
 
   it('blocks a redirect from a public site into a private address', async () => {
-    fetchMock.mockImplementationOnce(
-      async () => new Response(null, { status: 302, headers: { location: 'http://10.0.0.1/' } })
-    );
+    // Route by URL: the processing message goes to api.telegram.org, the download to
+    // example.com, so the redirect applies only to the download.
+    fetchMock.mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes('example.com')) {
+        return new Response(null, { status: 302, headers: { location: 'http://10.0.0.1/' } });
+      }
+      return new Response(JSON.stringify({ ok: true, result: {} }), {
+        headers: { 'content-type': 'application/json' },
+      });
+    });
     await send(publicEnv(), '/dl https://example.com/f.zip');
     expect(downloads()).toEqual(['https://example.com/f.zip']);
     expect(replies().at(-1)).toContain('مجاز نیست');
   });
 });
+

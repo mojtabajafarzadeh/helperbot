@@ -1,5 +1,6 @@
 export function parseCommand(text) {
-  const m = text.match(/^\/(dl|html|tg|gh)\s+(.+)$/i);
+  // An optional @botname suffix is accepted, as group chats send /cmd@botname.
+  const m = text.match(/^\/(dl|html|tg|gh)(?:@\w+)?\s+(.+)$/i);
   if (!m) return null;
   const name = m[1].toLowerCase();
   const rest = m[2].trim();

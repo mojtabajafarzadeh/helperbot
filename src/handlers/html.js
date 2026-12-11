@@ -55,7 +55,8 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
 
     if (!ct.includes('text/html')) continue;
     const html = new TextDecoder().decode(bytes);
-    for (const link of extractInternalLinks(html, base)) {
+    // Relative links are resolved against the page they appear on, not the start URL.
+    for (const link of extractInternalLinks(html, new URL(url), base)) {
       if (!visited.has(link)) queue.push(link);
     }
   }
@@ -94,7 +95,7 @@ function hash(s) {
   return h.toString(36);
 }
 
-function extractInternalLinks(html, base) {
+function extractInternalLinks(html, pageUrl, base) {
   const out = new Set();
   const re = /(?:href|src)=["']([^"']+)["']/gi;
   let m;
@@ -103,7 +104,7 @@ function extractInternalLinks(html, base) {
     if (!ref || ref.startsWith('#') || /^(mailto:|tel:|javascript:|data:)/i.test(ref)) continue;
     let u;
     try {
-      u = new URL(ref, base);
+      u = new URL(ref, pageUrl);
     } catch {
       continue;
     }

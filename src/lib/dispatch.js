@@ -17,7 +17,8 @@ import {
 // A redelivered update (same platform + update_id) within this window is skipped.
 const DEDUPE_TTL_SECONDS = 2 * 24 * 3600;
 
-const WELCOME = `🤖 *به ربات دستیار خوش آمدید!
+// Plain text, so no Markdown escaping is needed and both messengers render it alike.
+const WELCOME = `🤖 به ربات دستیار خوش آمدید!
 
 1️⃣ دانلود فایل از لینک مستقیم:
 /dl https://example.com/file.zip
@@ -32,7 +33,7 @@ const WELCOME = `🤖 *به ربات دستیار خوش آمدید!
 🔹 تعیین تعداد پیام (۱ تا ۱۰۰ پیام):
 /tg varzesh3 40
 
-4️⃣ کلون ریپوی گیت‌هاب (فایل ZIP):*
+4️⃣ کلون ریپوی گیت‌هاب (فایل ZIP):
 /gh owner/repo`;
 
 const MODE_FA = { private: 'خصوصی', public: 'عمومی' };
@@ -68,10 +69,21 @@ async function markSeen(env, key) {
   }
 }
 
+// Best-effort reply. A failed send is logged, not rethrown: rethrowing would make the
+// queue run the whole command again, and a file could be sent twice.
+async function notify(client, chatId, text) {
+  try {
+    await client.sendText(chatId, text);
+  } catch (e) {
+    console.error('notify failed', e);
+  }
+}
+
 async function handleJob(env, job) {
   const { platform, chatId, userId, text } = job;
   const cfg = PLATFORMS[platform];
   const client = makeClient(cfg.api, env[cfg.token]);
+  // Strip a group-chat suffix: /start@botname is /start.
   const word = text.split(/\s+/)[0].toLowerCase().split('@')[0];
 
   // /id answers everyone, in both modes.
@@ -88,9 +100,8 @@ async function handleJob(env, job) {
     return handleModeCommand(client, chatId, env, platform, admin, text);
   }
 
-  const lower = text.toLowerCase();
-  if (lower === '/start' || lower.startsWith('/start ')) {
-    return client.sendText(chatId, WELCOME, 'Markdown');
+  if (word === '/start') {
+    return client.sendText(chatId, WELCOME);
   }
 
   const cmd = parseCommand(text);
@@ -111,7 +122,7 @@ async function handleJob(env, job) {
     }
   }
 
-  if (RATE_LIMITED.has(cmd.name)) await client.sendText(chatId, PROCESSING);
+  if (RATE_LIMITED.has(cmd.name)) await notify(client, chatId, PROCESSING);
 
   // In public mode, /dl and /html refuse private and self-hosted targets.
   const opts = { guard: mode === 'public', selfHost: job.selfHost };
@@ -135,7 +146,7 @@ async function handleJob(env, job) {
     }
   } catch (e) {
     console.error('handler error', e);
-    await client.sendText(chatId, `خطا: ${e.message}`);
+    await notify(client, chatId, `خطا: ${e.message}`);
   }
 }
 

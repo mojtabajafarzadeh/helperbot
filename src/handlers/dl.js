@@ -1,5 +1,5 @@
 import { safeName, bytesToMB } from '../lib/util.js';
-import { fetchChecked, readLimited, UnsafeTargetError } from '../lib/net.js';
+import { fetchChecked, readLimitedParts, partsSize, UnsafeTargetError } from '../lib/net.js';
 
 export async function handleDl(client, chatId, cmd, opts = {}) {
   let parsed;
@@ -25,12 +25,13 @@ export async function handleDl(client, chatId, cmd, opts = {}) {
   if (!res.ok)
     return client.sendText(chatId, `دانلود ناموفق: HTTP ${res.status}`);
 
-  const buf = await readLimited(res);
+  const parts = await readLimitedParts(res);
+  const size = partsSize(parts);
   const name = safeName(parsed.pathname.split('/').pop() || 'file');
   return client.sendDocumentBytes(
     chatId,
-    buf,
+    parts,
     name,
-    `حجم فایل: ${bytesToMB(buf.length)}`
+    `حجم فایل: ${bytesToMB(size)}`
   );
 }
