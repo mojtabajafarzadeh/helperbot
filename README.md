@@ -111,7 +111,9 @@ Telegram with its own token and secret is registered by `/setup?platform=tg`.
 The webhook checks the request, puts the command on a Cloudflare Queue and returns 200 at once, so slow downloads never hold the webhook open. The queue consumer runs the command and sends a short "processing" message first. The `helperbot-updates` queue is provisioned by the Deploy to Cloudflare button, or created once in the dashboard for a manual deploy.
 
 - A redelivered update (same platform and `update_id`) is not run again once it has finished. This uses `BOT_KV`; without the namespace, every delivery runs.
-- A failed run is retried twice (after 10 s and 20 s), then dropped.
+- A command that fails is answered with a Persian error message by the handler (best effort — a failed reply is logged, not rethrown) and then acknowledged. The queue does not run it again, so a file is never sent twice because a later reply failed.
+- Only an exception that escapes the command handler — for example a reply that cannot be sent on `/id`, or the Worker dying before the message is acked — is retried, after 10 s and 20 s; the third delivery is acknowledged (`MAX_ATTEMPTS = 3` in `src/index.js`).
+- `max_retries = 3` in `wrangler.toml` is a backstop for a consumer that dies before it can ack; it does not add a fourth run of a command the handler already answered.
 - Each consumer invocation handles one update (`max_batch_size = 1`).
 - If the queue is unavailable, the webhook returns 503 so the messenger redelivers the update.
 
