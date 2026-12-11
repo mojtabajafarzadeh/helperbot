@@ -167,7 +167,7 @@ describe('sendText chunking', () => {
     fetchMock.mock.calls.map((c) => JSON.parse(c[1].body).text);
 
   it('does not split an emoji at the chunk boundary', async () => {
-    fetchMock.mockResolvedValue(json(200, { ok: true, result: {} }));
+    fetchMock.mockImplementation(() => Promise.resolve(json(200, { ok: true, result: {} })));
     const text = 'a'.repeat(3999) + '😀' + 'bbb';
     await makeClient(API, 't').sendText(1, text);
     const chunks = sentChunks();
@@ -177,7 +177,7 @@ describe('sendText chunking', () => {
   });
 
   it('still splits long plain text into 4000-character chunks', async () => {
-    fetchMock.mockResolvedValue(json(200, { ok: true, result: {} }));
+    fetchMock.mockImplementation(() => Promise.resolve(json(200, { ok: true, result: {} })));
     const text = 'a'.repeat(9000);
     await makeClient(API, 't').sendText(1, text);
     const chunks = sentChunks();

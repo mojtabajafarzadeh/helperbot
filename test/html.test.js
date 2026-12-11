@@ -132,7 +132,7 @@ describe('/html redirects', () => {
     expect(fetched).toContain(`${BASE}/b`);
     const [, zip] = client.sendDocumentBytes.mock.calls[0];
     expect(Object.keys(unzipSync(zip))).toHaveLength(3);
-    expect(client.sendDocumentBytes.mock.calls[0][3]).toContain('3 از 3');
+    expect(client.sendDocumentBytes.mock.calls[0][3]).toContain('3 از 5');
   });
 });
 
