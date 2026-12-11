@@ -130,7 +130,8 @@ describe('rate limit', () => {
     const env = {
       RATE_LIMIT_PER_HOUR: '2',
       BOT_KV: {
-        get: async () => '7',
+        // Under the limit, so the write is attempted and can fail.
+        get: async () => '0',
         put: async () => {
           throw new Error('quota');
         },

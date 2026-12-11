@@ -278,6 +278,21 @@ describe('/html page and asset priority', () => {
     const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1]));
     expect(names).toEqual(['index.html']);
   });
+
+  it('skips an asset that turns out to be a page once the quota is full', async () => {
+    serveSite({
+      [`${BASE}/`]: html('<link href="/style.css"><link href="/app.js">'),
+      // Misconfigured servers sometimes answer a CSS/JS URL with an HTML page.
+      [`${BASE}/style.css`]: html('CSS that is really a page'),
+      [`${BASE}/app.js`]: html('JS that is really a page'),
+    });
+    const client = fakeClient();
+    await handleHtml(client, 1, { name: 'html', args: { url: BASE, pages: 1 } }, {});
+    const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1]));
+    expect(names).toEqual(['index.html']);
+    expect(client.sendDocumentBytes.mock.calls[0][3]).toContain('1 از 1');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe('/html transient failures', () => {

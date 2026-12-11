@@ -85,16 +85,30 @@ describe('queued processing', () => {
     expect(callsTo('/sendDocument')).toHaveLength(2);
   });
 
-  it('retries a failed run with a delay, then gives up at the attempt limit', async () => {
+  // handleJob catches a failing command and answers it (best effort), so the run counts
+  // as finished: the queue must not execute the command a second time.
+  it('acks a failed command after replying instead of running it again', async () => {
     const env = makeEnv();
     fetchMock.mockRejectedValue(new Error('network down'));
 
-    const first = { body: job(3), attempts: 1, ack: vi.fn(), retry: vi.fn() };
+    const msg = { body: job(3), attempts: 1, ack: vi.fn(), retry: vi.fn() };
+    await worker.queue({ messages: [msg] }, env);
+    expect(msg.ack).toHaveBeenCalled();
+    expect(msg.retry).not.toHaveBeenCalled();
+  });
+
+  // /id answers outside handleJob's try/catch, so a failed send lets the error escape
+  // processUpdate - that is the path where the queue retry policy still applies.
+  it('retries a run that throws, then gives up at the attempt limit', async () => {
+    const env = makeEnv();
+    fetchMock.mockRejectedValue(new Error('network down'));
+
+    const first = { body: job(4, '/id'), attempts: 1, ack: vi.fn(), retry: vi.fn() };
     await worker.queue({ messages: [first] }, env);
     expect(first.retry).toHaveBeenCalledWith({ delaySeconds: 10 });
     expect(first.ack).not.toHaveBeenCalled();
 
-    const last = { body: job(3), attempts: 3, ack: vi.fn(), retry: vi.fn() };
+    const last = { body: job(5, '/id'), attempts: 3, ack: vi.fn(), retry: vi.fn() };
     await worker.queue({ messages: [last] }, env);
     expect(last.ack).toHaveBeenCalled();
     expect(last.retry).not.toHaveBeenCalled();
