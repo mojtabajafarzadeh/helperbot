@@ -26,6 +26,13 @@ export default {
   // Consumer: runs each queued update in its own invocation.
   async queue(batch, env) {
     for (const message of batch.messages) {
+      // A job for an unconfigured platform is dropped, not retried forever.
+      const job = message.body;
+      const cursor = PLATFORMS[job?.platform];
+      if (!cursor?.token || !env?.[cursor.token]) {
+        message.ack();
+        continue;
+      }
       try {
         await processUpdate(env, message.body);
         message.ack();
@@ -43,7 +50,7 @@ export default {
 
 async function handleWebhook(request, env, platform, url) {
   const cfg = PLATFORMS[platform];
-  const secret = env[cfg.secret];
+  const secret = env?.[cfg.secret];
   if (!secret) return new Response('Unauthorized', { status: 401 });
 
   const authorized =
@@ -74,6 +81,7 @@ async function handleWebhook(request, env, platform, url) {
     selfHost: url.hostname,
   };
   try {
+    if (!env?.UPDATES?.send) throw new Error('UPDATES queue is not bound');
     await env.UPDATES.send(job);
   } catch (e) {
     // 503 makes the platform redeliver the update later.
@@ -91,13 +99,13 @@ async function handleSetup(request, env) {
   }
   const cfg = PLATFORMS[platform];
 
-  const secret = env[cfg.secret];
+  const secret = env?.[cfg.secret];
   const key = request.headers.get('X-Setup-Key') || '';
   if (!secret || !safeEqual(key, secret)) {
     return new Response('Unauthorized', { status: 401 });
   }
 
-  const token = env[cfg.token];
+  const token = env?.[cfg.token];
   if (!token) {
     return new Response(`Missing secrets for ${platform}`, { status: 500 });
   }

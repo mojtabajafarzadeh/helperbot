@@ -39,6 +39,13 @@ describe('ID lists', () => {
   it('never matches a missing user id', () => {
     expect(isAllowed({ ALLOWED_TG_IDS: '' }, 'tg', null)).toBe(false);
   });
+
+  it('treats absent admin and allowed ID variables as empty lists', () => {
+    expect(isAdmin({}, 'tg', 1)).toBe(false);
+    expect(isAllowed({}, 'tg', 1)).toBe(false);
+    expect(isAdmin(undefined, 'bale', 1)).toBe(false);
+    expect(isAllowed(undefined, 'bale', 1)).toBe(false);
+  });
 });
 
 describe('mode', () => {
@@ -105,6 +112,13 @@ describe('rate limit', () => {
       expect((await checkRateLimit(env, 'tg', '9', 0)).allowed).toBe(true);
     }
     expect((await checkRateLimit(env, 'tg', '9', 0)).allowed).toBe(false);
+  });
+
+  it('fails open when KV is not bound', async () => {
+    await expect(checkRateLimit({}, 'tg', '9', 0)).resolves.toEqual({
+      allowed: true,
+      limit: 10,
+    });
   });
 
   // A KV failure must degrade rate limiting, not kill the command.

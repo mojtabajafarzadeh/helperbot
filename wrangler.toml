@@ -48,12 +48,13 @@ ALLOWED_BALE_IDS = ""
 RATE_LIMIT_PER_HOUR = "10"
 
 # Secrets. Never put values here: they would be stored in plain text. The Deploy to
-# Cloudflare button reads the names from .dev.vars.example and asks for each one on its
-# setup page; with Wrangler use `npx wrangler secret put <NAME>`, or copy
-# .dev.vars.example to .dev.vars for local development.
-#   TG_BOT_TOKEN          -> Telegram bot token from @BotFather
+# Cloudflare button reads the uncommented names from .dev.vars.example, and every line
+# there is commented out now, so the Worker deploys with no secrets at all. With
+# Wrangler use `npx wrangler secret put <NAME>`, or copy .dev.vars.example to .dev.vars
+# for local development.
+#   TG_BOT_TOKEN          -> optional Telegram bot token (plus TG_WEBHOOK_SECRET)
 #   TG_WEBHOOK_SECRET     -> random string, checked in the X-Telegram-Bot-Api-Secret-Token header
-#   BALE_BOT_TOKEN        -> optional Bale bot token (commented out in .dev.vars.example)
+#   BALE_BOT_TOKEN        -> optional Bale bot token
 #   BALE_WEBHOOK_SECRET   -> optional Bale secret, part of the webhook path
 #
 # Note: no WORKER_URL secret is needed. /setup derives this Worker's public URL from

@@ -25,15 +25,16 @@ automatically provisions (and links) a namespace for it in your account on deplo
 this template, and nothing else is required: no CLI, no local `wrangler` install, and no
 manual resource creation on this path.
 
-1. **Fill in the required secrets.** The setup page asks for the uncommented names in
-   `.dev.vars.example`. Bale credentials are commented out there because they are
-   optional; uncomment them only if you also use Bale. You can also set secrets later
-   under **Workers & Pages → helperbot → Settings → Variables and Secrets**.
+1. **Optional platform secrets.** The setup page asks only for uncommented names in
+   `.dev.vars.example`; every line there is commented out now, so the Worker can deploy
+   with no secrets at all. Add a platform later under
+   **Workers & Pages → helperbot → Settings → Variables and Secrets** when you want it:
+   a platform becomes active only when both its token and webhook secret are set.
 
    | Name | Value |
    | --- | --- |
-   | `TG_BOT_TOKEN` | Telegram bot token from @BotFather |
-   | `TG_WEBHOOK_SECRET` | any random string; checked in the `X-Telegram-Bot-Api-Secret-Token` header |
+   | `TG_BOT_TOKEN` *(optional)* | Telegram bot token from @BotFather |
+   | `TG_WEBHOOK_SECRET` *(optional)* | any random string; checked in the `X-Telegram-Bot-Api-Secret-Token` header |
    | `BALE_BOT_TOKEN` *(optional)* | Bale bot token from @BotFather |
    | `BALE_WEBHOOK_SECRET` *(optional)* | any random string; part of Bale's webhook path |
 
@@ -42,8 +43,11 @@ manual resource creation on this path.
    after the first deploy.
 
    `ADMIN_TG_IDS`, `ALLOWED_TG_IDS`, `ADMIN_BALE_IDS`, `ALLOWED_BALE_IDS` and
-   `RATE_LIMIT_PER_HOUR` are plain variables, already declared in `[vars]`; edit them in
-   the dashboard whenever you like (comma-separated IDs, `/id` shows yours).
+   `RATE_LIMIT_PER_HOUR` are optional plain variables, already declared in `[vars]`
+   with empty/default values; edit them in the dashboard whenever you like
+   (comma-separated IDs, `/id` shows yours). With no IDs configured the bot stays in
+   private mode — it still answers `/id`, but unlisted users get no reply and trigger
+   no outbound work.
 
 2. **Register the webhooks once per platform.** Replace `YOUR_WORKER_URL` with the
    deployed Worker's address and run the matching command. Each call goes through the
@@ -86,7 +90,9 @@ not needed for the one-click flow.
 
 ```bash
 npm install
-npx wrangler secret put TG_BOT_TOKEN        # and TG_WEBHOOK_SECRET; add the BALE_* pair only if you use Bale
+# Optional: deploy as-is works with no secrets. To enable a platform first:
+npx wrangler secret put TG_BOT_TOKEN        # Telegram needs its webhook secret too
+npx wrangler secret put TG_WEBHOOK_SECRET
 npm run deploy
 ```
 

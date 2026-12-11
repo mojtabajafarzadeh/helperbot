@@ -1,9 +1,12 @@
-# Required secrets. The Deploy to Cloudflare button reads the uncommented lines in
-# this file, so optional Bale credentials stay commented out; uncomment them only if
-# you also use Bale. The values are stored as Worker secrets, not as plain-text vars.
-# With Wrangler, set them with `npx wrangler secret put <NAME>`, or copy this file to
+# Optional platform secrets.
+# The Deploy to Cloudflare button only prompts for uncommented lines in this file.
+# With no uncommented secrets, the Worker deploys with only the resources declared
+# in wrangler.toml (BOT_KV and helperbot-updates). Each platform becomes active
+# only when its token and webhook secret are both set; telegram/bale are optional.
+# Values are stored as Worker secrets, not as plain-text vars.
+# With Wrangler, use `npx wrangler secret put <NAME>`, or copy this file to
 # .dev.vars (git-ignored) for local development.
-TG_BOT_TOKEN=
-TG_WEBHOOK_SECRET=
+#TG_BOT_TOKEN=
+#TG_WEBHOOK_SECRET=
 #BALE_BOT_TOKEN=
 #BALE_WEBHOOK_SECRET=

@@ -45,6 +45,13 @@ function postUpdate(env, path, text, headers = {}) {
 }
 
 describe('Telegram webhook', () => {
+  it('is disabled without refusing the worker when Telegram secrets are absent', async () => {
+    const res = await postUpdate({}, '/webhook', '/start', {
+      'X-Telegram-Bot-Api-Secret-Token': 'anything',
+    });
+    expect(res.status).toBe(401);
+  });
+
   it('accepts an update with the correct secret header and enqueues it', async () => {
     const env = makeEnv();
     const res = await postUpdate(env, '/webhook', '/start', {
@@ -147,6 +154,15 @@ describe('/setup', () => {
       url: 'https://custom.example/webhook',
       secret_token: 'tg-secret',
     });
+  });
+
+  it('keeps /setup disabled when the platform has no webhook secret', async () => {
+    const res = await worker.fetch(
+      new Request(`${BASE}/setup?platform=tg`, { headers: { 'X-Setup-Key': 'anything' } }),
+      {}
+    );
+    expect(res.status).toBe(401);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('rejects a wrong setup key', async () => {

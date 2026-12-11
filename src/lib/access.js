@@ -23,19 +23,20 @@ export function parseIdList(value) {
 
 export function isAdmin(env, platform, userId) {
   if (userId == null) return false;
-  return parseIdList(env[LIST_VARS[platform].admins]).has(String(userId));
+  return parseIdList(env?.[LIST_VARS[platform].admins]).has(String(userId));
 }
 
 export function isAllowed(env, platform, userId) {
   if (userId == null) return false;
   if (isAdmin(env, platform, userId)) return true;
-  return parseIdList(env[LIST_VARS[platform].allowed]).has(String(userId));
+  return parseIdList(env?.[LIST_VARS[platform].allowed]).has(String(userId));
 }
 
 const modeKey = (platform) => `mode:${platform}`;
 
-// A missing, unreadable or unknown value falls back to private.
+// A missing, unbound, unreadable or unknown value falls back to private.
 export async function getMode(env, platform) {
+  if (!env?.BOT_KV) return DEFAULT_MODE;
   try {
     const v = await env.BOT_KV.get(modeKey(platform));
     return MODES.includes(v) ? v : DEFAULT_MODE;
@@ -47,11 +48,12 @@ export async function getMode(env, platform) {
 
 export async function setMode(env, platform, mode) {
   if (!MODES.includes(mode)) throw new Error('invalid mode');
+  if (!env?.BOT_KV) throw new Error('BOT_KV is not bound');
   await env.BOT_KV.put(modeKey(platform), mode);
 }
 
 export function rateLimitPerHour(env) {
-  const n = parseInt(env.RATE_LIMIT_PER_HOUR, 10);
+  const n = parseInt(env?.RATE_LIMIT_PER_HOUR, 10);
   return Number.isFinite(n) && n >= 0 ? n : DEFAULT_RATE_LIMIT;
 }
 
@@ -64,6 +66,7 @@ export async function checkRateLimit(env, platform, subject, now = Date.now()) {
   const limit = rateLimitPerHour(env);
   const windowStart = Math.floor(now / HOUR_MS) * HOUR_MS;
   const key = `rl:${platform}:${subject}:${windowStart}`;
+  if (!env?.BOT_KV) return { allowed: true, limit };
   try {
     const used = parseInt((await env.BOT_KV.get(key)) || '0', 10) || 0;
     if (used >= limit) return { allowed: false, limit };

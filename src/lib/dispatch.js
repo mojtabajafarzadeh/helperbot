@@ -51,8 +51,10 @@ export async function processUpdate(env, job) {
   if (key) await markSeen(env, key);
 }
 
-// Deduplication is best effort: if KV cannot be read or written, the update still runs.
+// Deduplication is best effort: if KV is unbound or cannot be read or written, the
+// update still runs.
 async function seen(env, key) {
+  if (!env?.BOT_KV) return false;
   try {
     return !!(await env.BOT_KV.get(key));
   } catch (e) {
@@ -62,6 +64,7 @@ async function seen(env, key) {
 }
 
 async function markSeen(env, key) {
+  if (!env?.BOT_KV) return;
   try {
     await env.BOT_KV.put(key, '1', { expirationTtl: DEDUPE_TTL_SECONDS });
   } catch (e) {
@@ -82,6 +85,7 @@ async function notify(client, chatId, text) {
 async function handleJob(env, job) {
   const { platform, chatId, userId, text } = job;
   const cfg = PLATFORMS[platform];
+  if (!cfg?.token || !env?.[cfg.token]) return;
   const client = makeClient(cfg.api, env[cfg.token]);
   // Strip a group-chat suffix: /start@botname is /start.
   const word = text.split(/\s+/)[0].toLowerCase().split('@')[0];
