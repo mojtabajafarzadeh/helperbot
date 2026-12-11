@@ -1,0 +1,10 @@
+# Required secrets. The Deploy to Cloudflare button reads this file and asks for each
+# value on its setup page; the values are stored as Worker secrets, not as plain-text vars.
+# With Wrangler, set them with `npx wrangler secret put <NAME>`, or copy this file to
+# .dev.vars (git-ignored) for local development.
+TG_BOT_TOKEN=
+TG_WEBHOOK_SECRET=
+WORKER_URL=
+BALE_BOT_TOKEN=
+BALE_WEBHOOK_SECRET=
+BALE_WORKER_URL=

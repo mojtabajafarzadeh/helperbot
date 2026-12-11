@@ -4,6 +4,8 @@ A Telegram/Bale bot running on **Cloudflare Workers** — a bridge between your 
 
 🇮🇷 فارسی: [README.fa.md](README.fa.md)
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/mojtabajafarzadeh/helperbot)
+
 ## Commands
 
 | Command | What it does | Example |
@@ -13,46 +15,76 @@ A Telegram/Bale bot running on **Cloudflare Workers** — a bridge between your 
 | `/tg <channel> [count]` | Read latest messages of a public channel | `/tg varzesh3 40` |
 | `/gh <owner/repo>` | Download a GitHub repo (ZIP) | `/gh owner/repo` |
 
-## Install & deploy
+## One-click deploy
+
+Click the button above, sign in to Cloudflare and choose **Save and deploy**. Cloudflare
+forks this repository into your GitHub account, creates the `BOT_KV` namespace and the
+`helperbot-updates` queue, writes their ids into `wrangler.toml`, and deploys the Worker.
+Nothing else is required: no CLI, no local `wrangler` install, no manual resource
+creation — the placeholders in `wrangler.toml` are filled in for you on this path.
+
+1. **Fill in the secrets.** The setup page asks for the names listed in
+   `.dev.vars.example`; you can also set them later under
+   **Workers & Pages → helperbot → Settings → Variables and Secrets**.
+
+   | Name | Value |
+   | --- | --- |
+   | `TG_BOT_TOKEN` | Telegram bot token from @BotFather |
+   | `TG_WEBHOOK_SECRET` | any random string; checked in the `X-Telegram-Bot-Api-Secret-Token` header |
+   | `WORKER_URL` | this Worker's URL, e.g. `https://helperbot.<subdomain>.workers.dev` |
+   | `BALE_BOT_TOKEN` | Bale bot token from @BotFather |
+   | `BALE_WEBHOOK_SECRET` | any random string; part of Bale's webhook path |
+   | `BALE_WORKER_URL` | the same Worker URL |
+
+   `ADMIN_TG_IDS`, `ALLOWED_TG_IDS`, `ADMIN_BALE_IDS`, `ALLOWED_BALE_IDS` and
+   `RATE_LIMIT_PER_HOUR` are plain variables, already declared in `[vars]`; edit them in
+   the dashboard whenever you like (comma-separated IDs, `/id` shows yours).
+
+2. **Copy the Worker URL** from the Worker's overview page and use it for `WORKER_URL`
+   and `BALE_WORKER_URL` (no trailing slash).
+
+3. **Register the webhooks once per platform.** Replace `YOUR_WORKER_URL` and the secret
+   values, then run the matching command. Each call goes through the Worker, so it needs
+   no local network and no CLI. `/setup` is a **GET** endpoint — it returns 404 for a POST.
+
+   ```bash
+   # Telegram
+   curl "https://YOUR_WORKER_URL/setup?platform=tg" \
+     -H "X-Setup-Key: YOUR_TG_WEBHOOK_SECRET"
+
+   # Bale (optional, only if the BALE_* secrets are set)
+   curl "https://YOUR_WORKER_URL/setup?platform=bale" \
+     -H "X-Setup-Key: YOUR_BALE_WEBHOOK_SECRET"
+   ```
+
+   Run them again whenever a token or the Worker URL changes. Telegram's webhook is
+   accepted at `/webhook` and checked against `X-Telegram-Bot-Api-Secret-Token` (401 on
+   mismatch); Bale's lives at `/webhook/bale/<BALE_WEBHOOK_SECRET>`.
+
+## Deploy with Wrangler (optional)
+
+This path is an **alternative** to the button, for people who already use the CLI. It is
+not needed for the one-click flow.
 
 ```bash
 npm install
-
-# 1. Set the secrets needed before deploy
-npx wrangler secret put TG_BOT_TOKEN        # token from BotFather
-npx wrangler secret put TG_WEBHOOK_SECRET   # any random string
-
-# 2. Deploy — this creates the worker and prints its URL
+npx wrangler secret put TG_BOT_TOKEN        # and the other five secrets
 npm run deploy
-
-# 3. Now set the worker URL secret with the URL printed above
-npx wrangler secret put WORKER_URL          # e.g. https://helperbot.<subdomain>.workers.dev
-
-# 4. Connect the Telegram webhook (via the worker — no local network needed)
-curl -H "X-Setup-Key: <TG_WEBHOOK_SECRET>" \
-  "https://helperbot.<subdomain>.workers.dev/setup?platform=tg"
 ```
 
-> The worker accepts the webhook at `/webhook` and verifies the
-> `X-Telegram-Bot-Api-Secret-Token` header, returning 401 on mismatch.
+- `<placeholder-id>` and `<placeholder-preview-id>` in `wrangler.toml` are replaced
+  automatically **only** by the Deploy to Cloudflare button. If you deploy manually,
+  replace them first with the real KV namespace ids from the dashboard
+  (**Workers & Pages → KV**), and make sure a `helperbot-updates` queue exists
+  (**Workers & Pages → Queues**). Wrangler rejects the placeholder strings, so a manual
+  deploy that still contains them fails.
+- Then run the same `/setup` calls as in step 3.
 
 ## Bale + Telegram simultaneously
 
-The same worker serves both messengers. Bale's Bot API is Telegram-compatible.
-
-```bash
-# Bale-specific secrets
-npx wrangler secret put BALE_BOT_TOKEN          # token from Bale @BotFather
-npx wrangler secret put BALE_WEBHOOK_SECRET
-npx wrangler secret put BALE_WORKER_URL         # same worker URL
-
-# Deploy (if you haven't after changes)
-npm run deploy
-
-# Bale webhook (via the worker — no local network needed)
-curl -H "X-Setup-Key: <BALE_WEBHOOK_SECRET>" \
-  "https://helperbot.<subdomain>.workers.dev/setup?platform=bale"
-```
+The same Worker serves both messengers; Bale's Bot API is Telegram-compatible. Set the
+`BALE_*` secrets from the table above and call `/setup?platform=bale` once (step 3);
+Telegram with its own token and secret is registered by `/setup?platform=tg`.
 
 - Both platforms use the same `/setup` endpoint — Telegram uses `?platform=tg` (→ `/webhook`), Bale `?platform=bale` (→ `/webhook/bale/<BALE_WEBHOOK_SECRET>`).
 - Bale's `setWebhook` accepts only a `url` (its docs define no secret-token header), so the Bale secret is part of the webhook path. Updates to any other Bale path get 401. The secret is in the URL, so it can appear in request logs.
@@ -62,11 +94,7 @@ curl -H "X-Setup-Key: <BALE_WEBHOOK_SECRET>" \
 
 ## Background processing
 
-The webhook checks the request, puts the command on a Cloudflare Queue and returns 200 at once, so slow downloads never hold the webhook open. The queue consumer runs the command and sends a short "processing" message first.
-
-```bash
-npx wrangler queues create helperbot-updates   # once, before deploy
-```
+The webhook checks the request, puts the command on a Cloudflare Queue and returns 200 at once, so slow downloads never hold the webhook open. The queue consumer runs the command and sends a short "processing" message first. The `helperbot-updates` queue is provisioned by the Deploy to Cloudflare button, or created once in the dashboard for a manual deploy.
 
 - A redelivered update (same platform and `update_id`) is not run again once it has finished. This uses `BOT_KV`; without the namespace, every delivery runs.
 - A failed run is retried twice (after 10 s and 20 s), then dropped.
@@ -79,7 +107,7 @@ npx wrangler queues create helperbot-updates   # once, before deploy
 - **Who is who**: `ADMIN_TG_IDS`, `ALLOWED_TG_IDS`, `ADMIN_BALE_IDS`, `ALLOWED_BALE_IDS` in `wrangler.toml` `[vars]` (comma-separated IDs). Admins are always allowed. Send `/id` to the bot to see your ID; it works in both modes.
 - **Admin commands**: `/mode` shows the mode, `/mode public` and `/mode private` change it.
 - **Public mode**: each non-admin gets `RATE_LIMIT_PER_HOUR` requests per hour (default 10) for `/dl`, `/html`, `/tg` and `/gh`. `/dl` and `/html` refuse localhost, private IP ranges and the Worker's own hostname, including after redirects.
-- **Setup**: create the KV namespace with `npx wrangler kv namespace create BOT_KV` and uncomment the `[[kv_namespaces]]` block in `wrangler.toml`. Workers KV Free allows 1,000 writes per day (checked on Cloudflare's limits page), and both dedupe and public-mode rate limiting write per command, so a busy bot will need the Paid plan.
+- **Setup**: the Deploy to Cloudflare button provisions the `BOT_KV` namespace declared in `wrangler.toml`; a manual deploy pastes its own namespace ids over the placeholders. Workers KV Free allows 1,000 writes per day (checked on Cloudflare's limits page), and both dedupe and public-mode rate limiting write per command, so a busy bot will need the Paid plan.
 - **Plans**: Queues on Workers Free allow 10,000 operations per day with 24 h retention; each update uses about 3 operations. The Workers Free CPU limit is 10 ms per request, which `/html`, `/tg` and `/dl` may exceed on large pages. Workers Paid lifts both limits. Check the current numbers before you deploy.
 
 ## Structure

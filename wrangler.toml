@@ -2,14 +2,24 @@ name = "helperbot"
 main = "src/index.js"
 compatibility_date = "2024-11-01"
 
-# Background processing (task 3). Create the queue once:
-#   npx wrangler queues create helperbot-updates
-# The webhook enqueues each command; the consumer runs it. max_batch_size = 1 keeps
-# each update's CPU time separate. Queues on Workers Free: 10,000 operations/day and
-# 24 h retention. Each update costs about 3 operations (write, read, delete), so the
-# free daily allowance covers roughly 3,000 updates. Workers Paid adds 1M operations/month.
+# The resources below are declared (not commented out) so the Deploy to Cloudflare button
+# can provision them in the deploying account and write the ids it creates back here:
+#   https://deploy.workers.cloudflare.com/?url=https://github.com/mojtabajafarzadeh/helperbot
+# compatibility_date 2024-11-01 is recent enough: Workers KV predates it and Queues
+# producers/consumers (including max_batch_size and max_retries) are supported with it.
+
+# Background processing (task 3). The webhook enqueues each command; the consumer runs
+# it. max_batch_size = 1 keeps each update's CPU time separate. src/index.js stops after
+# MAX_ATTEMPTS = 3 deliveries (one run and two retries after 10 s and 20 s) and always
+# acks by the third, so max_retries below is only a backstop for a consumer that dies
+# before it can ack. Queues on Workers Free: 10,000 operations/day and 24 h retention.
+# Each update costs about 3 operations (write, read, delete), so the free daily allowance
+# covers roughly 3,000 updates. Workers Paid adds 1M operations/month.
 # CPU limit: 10 ms on Free (HTTP requests); /html, /tg and /dl need more on Paid.
-# The consumer default is 30 s on Paid; raise it with limits.cpu_ms if needed.
+# The queue name is written explicitly in both blocks and must stay identical; the
+# consumer must read the queue the producer writes to. src/index.js reaches the queue
+# only through the UPDATES binding, so the name is free to change as long as both blocks
+# change together.
 [[queues.producers]]
 queue = "helperbot-updates"
 binding = "UPDATES"
@@ -17,15 +27,17 @@ binding = "UPDATES"
 [[queues.consumers]]
 queue = "helperbot-updates"
 max_batch_size = 1
-max_retries = 2
+max_retries = 3
 
-# Access control (task 2). Create the KV namespace once, then paste its id below:
-#   npx wrangler kv namespace create BOT_KV
-# Without the binding the mode reads as "private" and /mode cannot save changes.
-#
-# [[kv_namespaces]]
-# binding = "BOT_KV"
-# id = "<id printed by the command above>"
+# Access control (task 2). BOT_KV holds the private/public mode, the dedupe keys and the
+# public-mode rate-limit counters. The Deploy to Cloudflare button creates this namespace
+# and replaces both placeholders; a manual Wrangler deployment pastes the ids of its own
+# namespace here first. Without a usable binding the mode reads as "private", dedupe is
+# skipped and /mode cannot save changes.
+[[kv_namespaces]]
+binding = "BOT_KV"
+id = "<placeholder-id>"
+preview_id = "<placeholder-preview-id>"
 
 [vars]
 # Comma-separated numeric user IDs. Send /id to the bot to see your own.
@@ -36,10 +48,13 @@ ALLOWED_BALE_IDS = ""
 # Per-user requests per hour in public mode (admins are exempt).
 RATE_LIMIT_PER_HOUR = "10"
 
-# Secrets (set via: npx wrangler secret put <NAME>)
-#   TG_BOT_TOKEN          -> token از BotFather
-#   TG_WEBHOOK_SECRET     -> secret دلخواه برای اعتبارسنجی (هدر X-Telegram-Bot-Api-Secret-Token)
-#   WORKER_URL            -> آدرس عمومی ورکر (برای setWebhook)
-#   BALE_BOT_TOKEN        -> توکن از @BotFather بله
-#   BALE_WEBHOOK_SECRET   -> secret دلخواه؛ بخشی از مسیر وب‌هوک بله است: /webhook/bale/<secret>
-#   BALE_WORKER_URL       -> همان آدرس ورکر (برای setWebhook بله)
+# Secrets. Never put values here: they would be stored in plain text. The Deploy to
+# Cloudflare button reads the names from .dev.vars.example and asks for each one on its
+# setup page; with Wrangler use `npx wrangler secret put <NAME>`, or copy
+# .dev.vars.example to .dev.vars for local development.
+#   TG_BOT_TOKEN          -> Telegram bot token from @BotFather
+#   TG_WEBHOOK_SECRET     -> random string, checked in the X-Telegram-Bot-Api-Secret-Token header
+#   WORKER_URL            -> public Worker URL used by setWebhook (no trailing slash)
+#   BALE_BOT_TOKEN        -> Bale bot token from @BotFather
+#   BALE_WEBHOOK_SECRET   -> random string, part of the Bale webhook path: /webhook/bale/<secret>
+#   BALE_WORKER_URL       -> the same Worker URL, used by Bale's setWebhook

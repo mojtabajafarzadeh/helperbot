@@ -4,6 +4,8 @@
 
 🇬🇧 English: [README.md](README.md)
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/mojtabajafarzadeh/helperbot)
+
 ## دستورات
 
 | دستور | کار | مثال |
@@ -13,46 +15,55 @@
 | `/tg <کانال> [تعداد پیام]` | خواندن آخرین پیام‌های کانال عمومی | `/tg varzesh3 40` |
 | `/gh <owner/repo>` | دانلود ریپوی گیت‌هاب (ZIP) | `/gh owner/repo` |
 
-## نصب و استقرار
+## استقرار با یک کلیک
+
+روی دکمه بالا بزنید، وارد Cloudflare شوید و **Save and deploy** را انتخاب کنید. Cloudflare ریپو را در حساب GitHub شما fork می‌کند، فضای `BOT_KV` و صف `helperbot-updates` را می‌سازد، شناسه‌هایشان را در `wrangler.toml` می‌نویسد و ورکر را deploy می‌کند. کار دیگری لازم نیست: نه CLI، نه نصب `wrangler` روی سیستم و نه ساختن دستی منابع — در این مسیر placeholder‌های `wrangler.toml` خودکار پر می‌شوند.
+
+1. **سکرت‌ها را پر کنید.** صفحه راه‌اندازی نام‌های فایل `.dev.vars.example` را می‌پرسد؛ بعداً هم می‌توانید از مسیر **Workers & Pages → helperbot → Settings → Variables and Secrets** تنظیمشان کنید.
+
+   | نام | مقدار |
+   | --- | --- |
+   | `TG_BOT_TOKEN` | توکن ربات تلگرام از @BotFather |
+   | `TG_WEBHOOK_SECRET` | یک رشته دلخواه؛ در هدر `X-Telegram-Bot-Api-Secret-Token` بررسی می‌شود |
+   | `WORKER_URL` | آدرس همین ورکر، مثلاً `https://helperbot.<subdomain>.workers.dev` |
+   | `BALE_BOT_TOKEN` | توکن ربات بله از @BotFather بله |
+   | `BALE_WEBHOOK_SECRET` | یک رشته دلخواه؛ بخشی از مسیر وب‌هوک بله |
+   | `BALE_WORKER_URL` | همان آدرس ورکر |
+
+   `ADMIN_TG_IDS`، `ALLOWED_TG_IDS`، `ADMIN_BALE_IDS`، `ALLOWED_BALE_IDS` و `RATE_LIMIT_PER_HOUR` متغیرهای معمولی‌اند و در `[vars]` تعریف شده‌اند؛ هر وقت خواستید در داشبورد عوضشان کنید (شناسه‌ها با کاما، `/id` شناسه شما را نشان می‌دهد).
+
+2. **آدرس ورکر را کپی کنید** از صفحه overview ورکر و همان را برای `WORKER_URL` و `BALE_WORKER_URL` بگذارید (بدون اسلش انتهایی).
+
+3. **وب‌هوک‌ها را یک‌بار برای هر پلتفرم ثبت کنید.** `YOUR_WORKER_URL` و مقدار سکرت‌ها را عوض کنید و دستور مربوطه را اجرا کنید. هر فراخوانی از خود ورکر عبور می‌کند، پس نه شبکه محلی لازم است نه CLI. مسیر `/setup` فقط **GET** است و درخواست POST با 404 پاسخ می‌گیرد.
+
+   ```bash
+   # تلگرام
+   curl "https://YOUR_WORKER_URL/setup?platform=tg" \
+     -H "X-Setup-Key: YOUR_TG_WEBHOOK_SECRET"
+
+   # بله (اختیاری، فقط اگر سکرت‌های BALE_* را گذاشته‌اید)
+   curl "https://YOUR_WORKER_URL/setup?platform=bale" \
+     -H "X-Setup-Key: YOUR_BALE_WEBHOOK_SECRET"
+   ```
+
+   هر بار توکن یا آدرس ورکر عوض شد، همان دستور را دوباره اجرا کنید. وب‌هوک تلگرام در `/webhook` با هدر `X-Telegram-Bot-Api-Secret-Token` بررسی می‌شود (در صورت عدم تطابق 401)؛ وب‌هوک بله در `/webhook/bale/<BALE_WEBHOOK_SECRET>` است.
+
+## استقرار با Wrangler (اختیاری)
+
+این مسیر **جایگزین** دکمه است، برای کسانی که از قبل با CLI کار می‌کنند؛ برای استقرار با یک کلیک لازم نیست.
 
 ```bash
 npm install
-
-# ۱. تنظیم سکرت‌های لازم قبل از deploy
-npx wrangler secret put TG_BOT_TOKEN        # توکن از BotFather
-npx wrangler secret put TG_WEBHOOK_SECRET   # یک رشته دلخواه
-
-# ۲. استقرار — ورکر ساخته می‌شود و آدرس آن چاپ می‌شود
+npx wrangler secret put TG_BOT_TOKEN        # و پنج سکرت دیگر
 npm run deploy
-
-# ۳. حالا آدرسی که در بالا چاپ شد را به‌صورت سکرت بگذار
-npx wrangler secret put WORKER_URL          # مثلاً https://helperbot.<subdomain>.workers.dev
-
-# ۴. اتصال وب‌هوک تلگرام (از طریق ورکر — بدون نیاز به شبکه محلی)
-curl -H "X-Setup-Key: <TG_WEBHOOK_SECRET>" \
-  "https://helperbot.<subdomain>.workers.dev/setup?platform=tg"
 ```
 
-> ورکر وب‌هوک را در مسیر `/webhook` با هدر
-> `X-Telegram-Bot-Api-Secret-Token` می‌پذیرد و در صورت عدم تطابق 401 می‌دهد.
+- مقدارهای `<placeholder-id>` و `<placeholder-preview-id>` در `wrangler.toml` **فقط** با دکمه Deploy to Cloudflare خودکار عوض می‌شوند. اگر دستی deploy می‌کنید، اول آن‌ها را با شناسه‌های واقعی فضای KV از داشبورد (**Workers & Pages → KV**) جایگزین کنید و مطمئن شوید صف `helperbot-updates` وجود دارد (**Workers & Pages → Queues**). Wrangler این رشته‌های placeholder را قبول نمی‌کند، پس deploy دستی با آن‌ها شکست می‌خورد.
+- بعد همان فراخوانی‌های `/setup` مرحله ۳ را اجرا کنید.
 
 ## اتصال هم‌زمان بله (Bale) + تلگرام
 
-همان ورکر به هر دو پیام‌رسان وصل می‌شود. API بله هم‌ساختار با تلگرام است.
-
-```bash
-# سکرت‌های مخصوص بله
-npx wrangler secret put BALE_BOT_TOKEN          # توکن از @BotFather بله
-npx wrangler secret put BALE_WEBHOOK_SECRET
-npx wrangler secret put BALE_WORKER_URL         # همان آدرس ورکر
-
-# استقرار (اگر هنوز بعد از تغییرات deploy نکرده‌اید)
-npm run deploy
-
-# وب‌هوک بله (از طریق ورکر — بدون نیاز به شبکه محلی)
-curl -H "X-Setup-Key: <BALE_WEBHOOK_SECRET>" \
-  "https://helperbot.<subdomain>.workers.dev/setup?platform=bale"
-```
+همان ورکر به هر دو پیام‌رسان وصل می‌شود؛ API بله هم‌ساختار با تلگرام است. سکرت‌های `BALE_*` را از جدول بالا بگذارید و یک‌بار `/setup?platform=bale` را صدا بزنید (مرحله ۳)؛ تلگرام هم با توکن و سکرت خودش از طریق `/setup?platform=tg` ثبت می‌شود.
 
 - هر دو پلتفرم از همان endpoint `/setup` استفاده می‌کنند — تلگرام با `?platform=tg` (→ `/webhook`) و بله با `?platform=bale` (→ `/webhook/bale/<BALE_WEBHOOK_SECRET>`).
 - API بله برای `setWebhook` فقط `url` را می‌پذیرد و هدر secret ندارد؛ به همین دلیل secret بله در مسیر وب‌هوک قرار گرفته است. درخواست به هر مسیر دیگر بله 401 می‌گیرد. این secret در URL است و ممکن است در لاگ‌های درخواست ظاهر شود.
@@ -62,11 +73,7 @@ curl -H "X-Setup-Key: <BALE_WEBHOOK_SECRET>" \
 
 ## پردازش در پس‌زمینه
 
-وب‌هوک درخواست را بررسی می‌کند، دستور را در صف Cloudflare Queues می‌گذارد و فوراً 200 برمی‌گرداند؛ بنابراین دانلودهای طولانی وب‌هوک را نگه نمی‌دارند. مصرف‌کننده صف دستور را اجرا می‌کند و پیش از آن یک پیام کوتاه «در حال پردازش» می‌فرستد.
-
-```bash
-npx wrangler queues create helperbot-updates   # یک‌بار، قبل از deploy
-```
+وب‌هوک درخواست را بررسی می‌کند، دستور را در صف Cloudflare Queues می‌گذارد و فوراً 200 برمی‌گرداند؛ بنابراین دانلودهای طولانی وب‌هوک را نگه نمی‌دارند. مصرف‌کننده صف دستور را اجرا می‌کند و پیش از آن یک پیام کوتاه «در حال پردازش» می‌فرستد. صف `helperbot-updates` را دکمه Deploy to Cloudflare می‌سازد، یا برای استقرار دستی یک‌بار در داشبورد ساخته می‌شود.
 
 - به‌روزرسانی تکراری (همان پیام‌رسان و `update_id`) پس از پایان پردازش دوباره اجرا نمی‌شود. این کار با `BOT_KV` انجام می‌شود؛ بدون آن هر تحویل اجرا می‌شود.
 - اجرای ناموفق دو بار دیگر (پس از ۱۰ و ۲۰ ثانیه) تکرار و سپس حذف می‌شود.
@@ -79,7 +86,7 @@ npx wrangler queues create helperbot-updates   # یک‌بار، قبل از dep
 - **چه کسانی**: `ADMIN_TG_IDS`، `ALLOWED_TG_IDS`، `ADMIN_BALE_IDS` و `ALLOWED_BALE_IDS` در `[vars]` فایل `wrangler.toml` (شناسه‌ها با کاما جدا می‌شوند). مدیران همیشه مجازند. دستور `/id` شناسه شما را نشان می‌دهد و در هر دو حالت کار می‌کند.
 - **دستورات مدیر**: `/mode` حالت فعلی را نشان می‌دهد؛ `/mode public` و `/mode private` حالت را عوض می‌کنند.
 - **حالت عمومی**: هر کاربر غیرمدیر در ساعت `RATE_LIMIT_PER_HOUR` درخواست مجاز دارد (پیش‌فرض ۱۰) برای `/dl`، `/html`، `/tg` و `/gh`. `/dl` و `/html` به localhost، بازه‌های IP خصوصی و نام میزبان خود ورکر دسترسی نمی‌دهند، حتی بعد از redirect.
-- **راه‌اندازی**: با `npx wrangler kv namespace create BOT_KV` فضای KV بسازید و بلاک `[[kv_namespaces]]` در `wrangler.toml` را از حالت کامنت خارج کنید. طرح رایگان Workers KV روزانه ۱٬۰۰۰ نوشتن دارد (در صفحه محدودیت‌های Cloudflare بررسی شد)؛ dedupe و محدودیت نرخ هر دو برای هر دستور می‌نویسند، پس برای ربات پرترافیک طرح Paid لازم است.
+- **راه‌اندازی**: دکمه Deploy to Cloudflare فضای `BOT_KV` تعریف‌شده در `wrangler.toml` را می‌سازد؛ در استقرار دستی شناسه‌های فضای خودتان را جای placeholder‌ها بگذارید. طرح رایگان Workers KV روزانه ۱٬۰۰۰ نوشتن دارد (در صفحه محدودیت‌های Cloudflare بررسی شد)؛ dedupe و محدودیت نرخ هر دو برای هر دستور می‌نویسند، پس برای ربات پرترافیک طرح Paid لازم است.
 - **طرح‌ها**: Queues در طرح رایگان روزانه ۱۰٬۰۰۰ عملیات با نگهداری ۲۴ ساعته دارد؛ هر به‌روزرسانی حدود ۳ عملیات مصرف می‌کند. سقف CPU در طرح رایگان ۱۰ میلی‌ثانیه برای هر درخواست است که ممکن است `/html`، `/tg` و `/dl` را برای صفحه‌های بزرگ کند کند. طرح Paid هر دو سقف را بالا می‌برد. قبل از deploy، عددهای فعلی را بررسی کنید.
 
 ## ساختار
