@@ -54,7 +54,9 @@ curl -H "X-Setup-Key: <BALE_WEBHOOK_SECRET>" \
   "https://helperbot.<subdomain>.workers.dev/setup?platform=bale"
 ```
 
-- هر دو پلتفرم از همان endpoint `/setup` استفاده می‌کنند — تلگرام با `?platform=tg` (→ `/webhook`) و بله با `?platform=bale` (→ `/webhook/bale`).
+- هر دو پلتفرم از همان endpoint `/setup` استفاده می‌کنند — تلگرام با `?platform=tg` (→ `/webhook`) و بله با `?platform=bale` (→ `/webhook/bale/<BALE_WEBHOOK_SECRET>`).
+- API بله برای `setWebhook` فقط `url` را می‌پذیرد و هدر secret ندارد؛ به همین دلیل secret بله در مسیر وب‌هوک قرار گرفته است. درخواست به هر مسیر دیگر بله 401 می‌گیرد. این secret در URL است و ممکن است در لاگ‌های درخواست ظاهر شود.
+- پورت‌های وب‌هوک بله 443 و 88 هستند؛ ورکر از 443 استفاده می‌کند.
 - هر پلتفرم توکن، رمز و وب‌هوک جدا دارد؛ هندلرهای دستورات مشترک‌اند.
 - توجه: دستور `/tg` از `t.me/s` (پیش‌نمای عمومی تلگرام) می‌خواند؛ کانال‌های بله را پوشش نمی‌دهد.
 

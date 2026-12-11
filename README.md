@@ -54,7 +54,9 @@ curl -H "X-Setup-Key: <BALE_WEBHOOK_SECRET>" \
   "https://helperbot.<subdomain>.workers.dev/setup?platform=bale"
 ```
 
-- Both platforms use the same `/setup` endpoint — Telegram uses `?platform=tg` (→ `/webhook`), Bale `?platform=bale` (→ `/webhook/bale`).
+- Both platforms use the same `/setup` endpoint — Telegram uses `?platform=tg` (→ `/webhook`), Bale `?platform=bale` (→ `/webhook/bale/<BALE_WEBHOOK_SECRET>`).
+- Bale's `setWebhook` accepts only a `url` (its docs define no secret-token header), so the Bale secret is part of the webhook path. Updates to any other Bale path get 401. The secret is in the URL, so it can appear in request logs.
+- Bale supports webhook ports 443 and 88; the Worker uses 443.
 - Each platform has its own token, secret, and webhook; command handlers are shared.
 - Note: the `/tg` command reads from `t.me/s` (Telegram's public preview); it does not cover Bale channels.
 

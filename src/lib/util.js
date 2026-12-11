@@ -56,3 +56,16 @@ export function safeName(s, fallback = 'file') {
 export function bytesToMB(n) {
   return (n / 1024 / 1024).toFixed(2) + ' MB';
 }
+
+
+
+// Constant-time string comparison for secrets (no early exit on the first mismatch).
+export function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const n = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < n; i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}

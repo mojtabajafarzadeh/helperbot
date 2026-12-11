@@ -9,15 +9,17 @@ const token = process.env[isBale ? 'BALE_BOT_TOKEN' : 'TG_BOT_TOKEN'];
 const workerUrl = process.env[isBale ? 'BALE_WORKER_URL' : 'WORKER_URL'];
 const secret = process.env[isBale ? 'BALE_WEBHOOK_SECRET' : 'TG_WEBHOOK_SECRET'];
 const apiBase = isBale ? 'https://tapi.bale.ai' : 'https://api.telegram.org';
-const path = isBale ? '/webhook/bale' : '/webhook';
 
-if (!token || !workerUrl) {
-  console.error('مقادیر توکن و آدرس ورکر الزامی‌اند.');
+if (!token || !workerUrl || (isBale && !secret)) {
+  console.error('مقادیر توکن و آدرس ورکر الزامی‌اند (برای بله، رمز وب‌هوک هم لازم است).');
   process.exit(1);
 }
 
+// Bale's setWebhook accepts only a url, so its secret is part of the path.
+// Telegram gets the secret as secret_token and checks it against a header.
+const path = isBale ? `/webhook/bale/${encodeURIComponent(secret)}` : '/webhook';
 const body = { url: workerUrl.replace(/\/+$/, '') + path };
-if (secret) body.secret_token = secret;
+if (!isBale && secret) body.secret_token = secret;
 
 const res = await fetch(`${apiBase}/bot${token}/setWebhook`, {
   method: 'POST',

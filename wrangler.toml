@@ -4,5 +4,8 @@ compatibility_date = "2024-11-01"
 
 # Secrets (set via: npx wrangler secret put <NAME>)
 #   TG_BOT_TOKEN          -> token از BotFather
-#   TG_WEBHOOK_SECRET     -> secret دلخواه برای اعتبارسنجی
+#   TG_WEBHOOK_SECRET     -> secret دلخواه برای اعتبارسنجی (هدر X-Telegram-Bot-Api-Secret-Token)
 #   WORKER_URL            -> آدرس عمومی ورکر (برای setWebhook)
+#   BALE_BOT_TOKEN        -> توکن از @BotFather بله
+#   BALE_WEBHOOK_SECRET   -> secret دلخواه؛ بخشی از مسیر وب‌هوک بله است: /webhook/bale/<secret>
+#   BALE_WORKER_URL       -> همان آدرس ورکر (برای setWebhook بله)

@@ -6,12 +6,14 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "deploy:webhook": "node scripts/set-webhook.js"
+    "deploy:webhook": "node scripts/set-webhook.js",
+    "test": "vitest run"
   },
   "dependencies": {
     "fflate": "^0.8.2"
   },
   "devDependencies": {
+    "vitest": "^5.1.2",
     "wrangler": "^4.0.0"
   }
 }
