@@ -16,6 +16,15 @@ const MAX_TOTAL_BYTES = Math.floor(MAX_UPLOAD_BYTES * 0.8);
 // Static files: fetched after the requested pages, with whatever budget is left.
 const ASSET_RE = /\.(css|js|mjs|map|json|woff2?|ttf|eot)$/i;
 
+// Releases a response body that will not be read, so its connection is not held open.
+async function discard(res) {
+  try {
+    await res.body?.cancel();
+  } catch {
+    /* body already consumed or closed */
+  }
+}
+
 export async function handleHtml(client, chatId, cmd, opts = {}) {
   let base;
   try {
@@ -75,14 +84,22 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
     // A redirect can land on a page already stored: skip it before reading the body,
     // storing it, counting it or crawling its links again.
     const finalKey = finalUrl.toString();
-    if (savedFinal.has(finalKey)) continue;
-    savedFinal.add(finalKey);
+    if (savedFinal.has(finalKey)) {
+      await discard(res);
+      continue;
+    }
     visited.add(finalKey);
-    if (!res.ok) continue;
+    if (!res.ok) {
+      await discard(res);
+      continue;
+    }
 
     const isHtml = (res.headers.get('content-type') || '').includes('text/html');
     // An asset that turns out to be a page must not push past the requested pages.
-    if (isHtml && pages >= maxPages) continue;
+    if (isHtml && pages >= maxPages) {
+      await discard(res);
+      continue;
+    }
 
     let bytes;
     try {
@@ -93,6 +110,9 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
     totalBytes += bytes.byteLength;
     // Saved under the path after redirects: /dir → /dir/ becomes dir/index.html.
     files[pathFor(finalUrl, files)] = bytes;
+    // Recorded only once the page is really stored: a transient failure must not let a
+    // redirect alias poison the dedupe and lose the page on its next visit.
+    savedFinal.add(finalKey);
 
     if (!isHtml) continue;
     pages++;

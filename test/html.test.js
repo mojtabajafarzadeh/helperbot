@@ -279,3 +279,49 @@ describe('/html page and asset priority', () => {
     expect(names).toEqual(['index.html']);
   });
 });
+
+describe('/html transient failures', () => {
+  it('stores a page that failed once and succeeded on the next visit', async () => {
+    let hits = 0;
+    fetchMock.mockImplementation(async (url) => {
+      const u = String(url);
+      if (u === `${BASE}/`) return html('<a href="/x">x</a><a href="/y">y</a>');
+      if (u === `${BASE}/x` || u === `${BASE}/y`) {
+        return new Response(null, { status: 301, headers: { location: '/t' } });
+      }
+      if (u === `${BASE}/t`) {
+        hits++;
+        return hits === 1 ? new Response('busy', { status: 503 }) : html('T');
+      }
+      return new Response('nope', { status: 404 });
+    });
+    const client = fakeClient();
+    await handleHtml(client, 1, { name: 'html', args: { url: BASE, pages: 5 } }, {});
+    const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1]));
+    // The first visit to /t failed; the second one, reached through the other alias,
+    // must not be skipped as a duplicate.
+    expect(names).toContain('index.html');
+    expect(names).toContain('t');
+    expect(names).toHaveLength(2);
+    expect(client.sendDocumentBytes.mock.calls[0][3]).toContain('2 از 5');
+  });
+
+  it('still stores a page only once when every visit succeeds', async () => {
+    // The aliases lead back to the start page, so a stored page must still dedupe:
+    // one entry, one counted page, and each alias costs a fetch plus its redirect hop.
+    fetchMock.mockImplementation(async (url) => {
+      const u = String(url);
+      if (u === `${BASE}/`) return html('<a href="/x">x</a><a href="/y">y</a>');
+      if (u === `${BASE}/x` || u === `${BASE}/y`) {
+        return new Response(null, { status: 301, headers: { location: '/' } });
+      }
+      return new Response('nope', { status: 404 });
+    });
+    const client = fakeClient();
+    await handleHtml(client, 1, { name: 'html', args: { url: BASE, pages: 5 } }, {});
+    const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1]));
+    expect(names).toEqual(['index.html']);
+    expect(client.sendDocumentBytes.mock.calls[0][3]).toContain('1 از 5');
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+});
