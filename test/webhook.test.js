@@ -9,6 +9,10 @@ const env = {
   BALE_BOT_TOKEN: 'bale-token',
   BALE_WEBHOOK_SECRET: 'bale-secret',
   BALE_WORKER_URL: BASE,
+  // The test sender (user 42) is listed so private mode lets /start through.
+  ADMIN_TG_IDS: '42',
+  ADMIN_BALE_IDS: '42',
+  BOT_KV: { get: async () => null, put: async () => {} },
 };
 
 const json = (body) =>

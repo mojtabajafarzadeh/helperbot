@@ -2,6 +2,23 @@ name = "helperbot"
 main = "src/index.js"
 compatibility_date = "2024-11-01"
 
+# Access control (task 2). Create the KV namespace once, then paste its id below:
+#   npx wrangler kv namespace create BOT_KV
+# Without the binding the mode reads as "private" and /mode cannot save changes.
+#
+# [[kv_namespaces]]
+# binding = "BOT_KV"
+# id = "<id printed by the command above>"
+
+[vars]
+# Comma-separated numeric user IDs. Send /id to the bot to see your own.
+ADMIN_TG_IDS = ""
+ALLOWED_TG_IDS = ""
+ADMIN_BALE_IDS = ""
+ALLOWED_BALE_IDS = ""
+# Per-user requests per hour in public mode (admins are exempt).
+RATE_LIMIT_PER_HOUR = "10"
+
 # Secrets (set via: npx wrangler secret put <NAME>)
 #   TG_BOT_TOKEN          -> token از BotFather
 #   TG_WEBHOOK_SECRET     -> secret دلخواه برای اعتبارسنجی (هدر X-Telegram-Bot-Api-Secret-Token)

@@ -1,7 +1,8 @@
 import { zipSync } from 'fflate';
 import { safeName } from '../lib/util.js';
+import { fetchChecked } from '../lib/net.js';
 
-export async function handleHtml(client, chatId, cmd) {
+export async function handleHtml(client, chatId, cmd, opts = {}) {
   const base = new URL(cmd.args.url);
   const maxDepth = cmd.args.depth;
 
@@ -16,7 +17,7 @@ export async function handleHtml(client, chatId, cmd) {
 
     let res;
     try {
-      res = await fetch(url, { redirect: 'follow' });
+      ({ res } = await fetchChecked(url, { guard: !!opts.guard, selfHost: opts.selfHost }));
     } catch {
       continue;
     }

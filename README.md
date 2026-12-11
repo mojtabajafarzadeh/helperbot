@@ -60,6 +60,14 @@ curl -H "X-Setup-Key: <BALE_WEBHOOK_SECRET>" \
 - Each platform has its own token, secret, and webhook; command handlers are shared.
 - Note: the `/tg` command reads from `t.me/s` (Telegram's public preview); it does not cover Bale channels.
 
+## Access control
+
+- **Modes** (stored in Workers KV, per platform, switched without redeploying): `private` (default) serves only admins and allowed users; unlisted users get no reply. `public` serves everyone.
+- **Who is who**: `ADMIN_TG_IDS`, `ALLOWED_TG_IDS`, `ADMIN_BALE_IDS`, `ALLOWED_BALE_IDS` in `wrangler.toml` `[vars]` (comma-separated IDs). Admins are always allowed. Send `/id` to the bot to see your ID; it works in both modes.
+- **Admin commands**: `/mode` shows the mode, `/mode public` and `/mode private` change it.
+- **Public mode**: each non-admin gets `RATE_LIMIT_PER_HOUR` requests per hour (default 10) for `/dl`, `/html`, `/tg` and `/gh`. `/dl` and `/html` refuse localhost, private IP ranges and the Worker's own hostname, including after redirects.
+- **Setup**: create the KV namespace with `npx wrangler kv namespace create BOT_KV` and uncomment the `[[kv_namespaces]]` block in `wrangler.toml`. Free Workers KV allows 1,000 writes per day; public-mode rate limiting writes one key per counted request.
+
 ## Structure
 
 ```
