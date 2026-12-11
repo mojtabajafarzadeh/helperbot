@@ -57,12 +57,19 @@ export function rateLimitPerHour(env) {
 
 // Fixed hourly window per user: at most `limit` counted requests per window.
 // Each counted request writes one KV key (expires after the hour).
+// Best effort like the other KV helpers: if the store is unavailable (for example the
+// Free plan's daily write quota is spent), rate limiting is skipped rather than letting
+// the update fail, so the user still gets a reply.
 export async function checkRateLimit(env, platform, subject, now = Date.now()) {
   const limit = rateLimitPerHour(env);
   const windowStart = Math.floor(now / HOUR_MS) * HOUR_MS;
   const key = `rl:${platform}:${subject}:${windowStart}`;
-  const used = parseInt((await env.BOT_KV.get(key)) || '0', 10) || 0;
-  if (used >= limit) return { allowed: false, limit };
-  await env.BOT_KV.put(key, String(used + 1), { expirationTtl: 3600 });
+  try {
+    const used = parseInt((await env.BOT_KV.get(key)) || '0', 10) || 0;
+    if (used >= limit) return { allowed: false, limit };
+    await env.BOT_KV.put(key, String(used + 1), { expirationTtl: 3600 });
+  } catch (e) {
+    console.error('rate limit check failed', e);
+  }
   return { allowed: true, limit };
 }

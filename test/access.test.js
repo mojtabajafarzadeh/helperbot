@@ -106,4 +106,36 @@ describe('rate limit', () => {
     }
     expect((await checkRateLimit(env, 'tg', '9', 0)).allowed).toBe(false);
   });
+
+  // A KV failure must degrade rate limiting, not kill the command.
+  it('fails open when the counter cannot be read', async () => {
+    const env = {
+      RATE_LIMIT_PER_HOUR: '2',
+      BOT_KV: {
+        get: async () => {
+          throw new Error('quota');
+        },
+        put: async () => {
+          throw new Error('quota');
+        },
+      },
+    };
+    await expect(checkRateLimit(env, 'tg', '9', 0)).resolves.toEqual({
+      allowed: true,
+      limit: 2,
+    });
+  });
+
+  it('fails open when the counter cannot be written', async () => {
+    const env = {
+      RATE_LIMIT_PER_HOUR: '2',
+      BOT_KV: {
+        get: async () => '7',
+        put: async () => {
+          throw new Error('quota');
+        },
+      },
+    };
+    expect((await checkRateLimit(env, 'tg', '9', 0)).allowed).toBe(true);
+  });
 });

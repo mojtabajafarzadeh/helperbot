@@ -146,3 +146,42 @@ describe('user-facing errors through the worker', () => {
     expect(sentTexts().join('\n')).toContain('ارسال فایل ناموفق بود');
   });
 });
+
+describe('sendText chunking', () => {
+  // A high surrogate must be followed by a low one, and a low one preceded by a high one.
+  function hasLoneSurrogate(s) {
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      if (c >= 0xd800 && c <= 0xdbff) {
+        const next = s.charCodeAt(i + 1);
+        if (!(next >= 0xdc00 && next <= 0xdfff)) return true;
+        i++;
+      } else if (c >= 0xdc00 && c <= 0xdfff) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  const sentChunks = () =>
+    fetchMock.mock.calls.map((c) => JSON.parse(c[1].body).text);
+
+  it('does not split an emoji at the chunk boundary', async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true, result: {} }));
+    const text = 'a'.repeat(3999) + '😀' + 'bbb';
+    await makeClient(API, 't').sendText(1, text);
+    const chunks = sentChunks();
+    expect(chunks).toHaveLength(2);
+    for (const chunk of chunks) expect(hasLoneSurrogate(chunk)).toBe(false);
+    expect(chunks.join('')).toBe(text);
+  });
+
+  it('still splits long plain text into 4000-character chunks', async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true, result: {} }));
+    const text = 'a'.repeat(9000);
+    await makeClient(API, 't').sendText(1, text);
+    const chunks = sentChunks();
+    expect(chunks.map((c) => c.length)).toEqual([4000, 4000, 1000]);
+    expect(chunks.join('')).toBe(text);
+  });
+});

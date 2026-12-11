@@ -15,7 +15,15 @@ const MAX_FETCHES = 30;
 const MAX_TOTAL_BYTES = Math.floor(MAX_UPLOAD_BYTES * 0.8);
 
 export async function handleHtml(client, chatId, cmd, opts = {}) {
-  const base = new URL(cmd.args.url);
+  let base;
+  try {
+    base = new URL(cmd.args.url);
+  } catch {
+    return client.sendText(chatId, 'لینک نامعتبر است.');
+  }
+  if (!['http:', 'https:'].includes(base.protocol)) {
+    return client.sendText(chatId, 'فقط لینک http/https مجاز است.');
+  }
   const maxPages = cmd.args.pages;
 
   const files = {};
@@ -23,15 +31,23 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
   const queue = [base.toString()];
   const budget = makeBudget(MAX_FETCHES);
   let totalBytes = 0;
+  // Only text/html responses use the page quota. CSS/JS assets are still saved within
+  // the fetch and byte budgets, but they must not use up one of the requested pages.
+  let pages = 0;
+  // Same-origin checks and link resolution use the final URL of the first page, so a
+  // redirect on the start URL (http→https, www→apex, trailing slash) does not break
+  // the crawl.
+  let crawlBase = null;
 
-  while (queue.length && Object.keys(files).length < maxPages) {
+  while (queue.length && pages < maxPages) {
     const url = queue.shift();
     if (visited.has(url)) continue;
     visited.add(url);
 
     let res;
+    let finalUrl;
     try {
-      ({ res } = await fetchChecked(url, {
+      ({ res, url: finalUrl } = await fetchChecked(url, {
         guard: !!opts.guard,
         selfHost: opts.selfHost,
         budget,
@@ -41,6 +57,8 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
       if (e instanceof BudgetError) break;
       continue;
     }
+    visited.add(finalUrl.toString());
+    if (!crawlBase) crawlBase = finalUrl;
     if (!res.ok) continue;
 
     const ct = res.headers.get('content-type') || '';
@@ -51,12 +69,14 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
       break; // total byte cap reached
     }
     totalBytes += bytes.byteLength;
-    files[pathFor(url, files)] = bytes;
+    // Saved under the path after redirects: /dir → /dir/ becomes dir/index.html.
+    files[pathFor(finalUrl, files)] = bytes;
 
     if (!ct.includes('text/html')) continue;
+    pages++;
     const html = new TextDecoder().decode(bytes);
     // Relative links are resolved against the page they appear on, not the start URL.
-    for (const link of extractInternalLinks(html, new URL(url), base)) {
+    for (const link of extractInternalLinks(html, finalUrl, crawlBase)) {
       if (!visited.has(link)) queue.push(link);
     }
   }
@@ -71,7 +91,7 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
     chatId,
     zip,
     name,
-    `صفحات ذخیره‌شده: ${Object.keys(files).length} از ${maxPages}`
+    `صفحات ذخیره‌شده: ${pages} از ${maxPages}`
   );
 }
 

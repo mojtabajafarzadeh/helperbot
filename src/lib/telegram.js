@@ -34,16 +34,23 @@ export function makeClient(apiBase, token) {
     const s = String(text);
     const base = { chat_id: chatId };
     if (parseMode) base.parse_mode = parseMode;
-    for (let i = 0; i < s.length; i += CHUNK) {
+    let i = 0;
+    while (i < s.length) {
+      let end = Math.min(i + CHUNK, s.length);
+      // Never split a surrogate pair (an emoji) across two messages: each half alone is
+      // invalid UTF-8, so move the boundary back one code unit and keep the pair whole.
+      const last = s.charCodeAt(end - 1);
+      if (end < s.length && last >= 0xd800 && last <= 0xdbff) end--;
       await call(
         'sendMessage',
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ ...base, text: s.slice(i, i + CHUNK) }),
+          body: JSON.stringify({ ...base, text: s.slice(i, end) }),
         },
         'ارسال پیام ناموفق بود'
       );
+      i = end;
     }
   }
 

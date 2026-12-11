@@ -99,7 +99,7 @@ src/
 
 ## Notes & limitations
 
-- **HTML mirror**: only same-origin HTML pages + internal links are crawled. The number is the maximum number of pages saved (1–10), not a crawl depth. Each run makes at most 30 fetches (redirects and failures included) and stores at most 40 MB, staying within the Workers Free subrequest limit of 50 per invocation. Images/media are not crawled and internal links are not rewritten in the HTML (v2).
+- **HTML mirror**: only same-origin HTML pages + internal links are crawled. The number is the maximum number of HTML pages saved (1–10), not a crawl depth; CSS/JS assets found on those pages are saved too and do not use up one of the requested pages. Each run makes at most 30 fetches (redirects and failures included) and stores at most 40 MB, staying within the Workers Free subrequest limit of 50 per invocation. Images/media are not crawled and internal links are not rewritten in the HTML (v2).
 - **/tg**: uses the public preview `t.me/s/<channel>`; private channels cannot be read. It returns the newest N messages (1–100), oldest first, reading older pages with `?before=` (at most 8 pages per command). Posts without text are skipped and line breaks are kept.
 - **Size/limits**: free Workers have response-size and execution-time limits; very large files may fail.
 - **/gh**: downloads the repository's default branch from `codeload.github.com/<owner>/<repo>/zip/HEAD`. No API call is made, so `master`, `develop` and other default branches all work.

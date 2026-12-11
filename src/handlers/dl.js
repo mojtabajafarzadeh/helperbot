@@ -13,8 +13,9 @@ export async function handleDl(client, chatId, cmd, opts = {}) {
   }
 
   let res;
+  let finalUrl;
   try {
-    ({ res } = await fetchChecked(parsed.toString(), {
+    ({ res, url: finalUrl } = await fetchChecked(parsed.toString(), {
       guard: !!opts.guard,
       selfHost: opts.selfHost,
     }));
@@ -27,11 +28,41 @@ export async function handleDl(client, chatId, cmd, opts = {}) {
 
   const parts = await readLimitedParts(res);
   const size = partsSize(parts);
-  const name = safeName(parsed.pathname.split('/').pop() || 'file');
+  const name = fileName(res, finalUrl);
   return client.sendDocumentBytes(
     chatId,
     parts,
     name,
     `حجم فایل: ${bytesToMB(size)}`
   );
+}
+
+// The server's Content-Disposition name wins; otherwise the last segment of the final
+// URL (after redirects) is used, so /download?id=1 → /files/report.pdf is named right.
+function fileName(res, finalUrl) {
+  const fromHeader = contentDispositionName(res.headers.get('content-disposition') || '');
+  if (fromHeader) return safeName(fromHeader);
+  const last = finalUrl.pathname.split('/').pop() || '';
+  return safeName(percentDecode(last));
+}
+
+// Supports both filename="…" and the RFC 5987 form filename*=UTF-8''…
+function contentDispositionName(value) {
+  if (!value) return '';
+  const extended = /filename\*\s*=\s*[^']*'[^']*'([^;]+)/i.exec(value);
+  if (extended) {
+    const name = percentDecode(extended[1].trim().replace(/^"|"$/g, ''));
+    if (name) return name;
+  }
+  const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(value);
+  if (plain) return (plain[1] ?? plain[2] ?? '').trim();
+  return '';
+}
+
+function percentDecode(s) {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
 }

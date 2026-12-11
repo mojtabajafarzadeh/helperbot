@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
+import { processUpdate } from '../src/lib/dispatch.js';
 import { fakeQueue, deliverAll, nextUpdateId } from './helpers.js';
 
 const BASE = 'https://helperbot.example.workers.dev';
@@ -188,6 +189,37 @@ describe('public mode', () => {
     await send(publicEnv(), '/dl https://example.com/f.zip');
     expect(downloads()).toEqual(['https://example.com/f.zip']);
     expect(replies().at(-1)).toContain('مجاز نیست');
+  });
+
+  // The rate-limit store is best effort: a KV failure must not drop the whole command.
+  it('still runs a command when the rate-limit store fails', async () => {
+    const store = new Map([['mode:tg', 'public']]);
+    const env = makeEnv({
+      RATE_LIMIT_PER_HOUR: '5',
+      BOT_KV: {
+        store,
+        async get(k) {
+          if (String(k).startsWith('rl:')) throw new Error('kv down');
+          return store.has(k) ? store.get(k) : null;
+        },
+        async put(k, v) {
+          if (String(k).startsWith('rl:')) throw new Error('kv down');
+          store.set(k, String(v));
+        },
+      },
+    });
+    const job = {
+      platform: 'tg',
+      updateId: 900,
+      chatId: 100,
+      userId: STRANGER,
+      text: '/dl https://example.com/a.zip',
+      selfHost: 'helperbot.example.workers.dev',
+    };
+    await expect(processUpdate(env, job)).resolves.toBeUndefined();
+    expect(downloads()).toContain('https://example.com/a.zip');
+    expect(replies()[0]).toContain('در حال پردازش');
+    expect(replies().some((t) => t.startsWith('خطا'))).toBe(false);
   });
 });
 
