@@ -1,5 +1,5 @@
 import { safeName, bytesToMB } from '../lib/util.js';
-import { fetchChecked, UnsafeTargetError } from '../lib/net.js';
+import { fetchChecked, readLimited, UnsafeTargetError } from '../lib/net.js';
 
 export async function handleDl(client, chatId, cmd, opts = {}) {
   let parsed;
@@ -25,7 +25,7 @@ export async function handleDl(client, chatId, cmd, opts = {}) {
   if (!res.ok)
     return client.sendText(chatId, `دانلود ناموفق: HTTP ${res.status}`);
 
-  const buf = new Uint8Array(await res.arrayBuffer());
+  const buf = await readLimited(res);
   const name = safeName(parsed.pathname.split('/').pop() || 'file');
   return client.sendDocumentBytes(
     chatId,

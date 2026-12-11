@@ -76,3 +76,47 @@ export function makeBudget(max) {
     },
   };
 }
+
+
+// Largest file the bot will download or upload (Bot API document limit).
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+
+export class TooLargeError extends Error {
+  constructor(message = 'فایل بزرگ‌تر از ۵۰ مگابایت است و ارسال نمی‌شود.') {
+    super(message);
+  }
+}
+
+// Reads a response body into memory, aborting once it passes max bytes. Content-Length
+// is checked first, but it can be missing or wrong, so the bytes are also counted as
+// they arrive.
+export async function readLimited(res, max = MAX_UPLOAD_BYTES) {
+  const declared = Number(res.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > max) {
+    await res.body?.cancel();
+    throw new TooLargeError();
+  }
+  if (!res.body) return new Uint8Array(0);
+
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      throw new TooLargeError();
+    }
+    chunks.push(value);
+  }
+
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}

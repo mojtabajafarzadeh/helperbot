@@ -1,4 +1,5 @@
 import { bytesToMB } from '../lib/util.js';
+import { readLimited } from '../lib/net.js';
 
 export async function handleGh(client, chatId, cmd) {
   if (cmd.error) {
@@ -22,7 +23,7 @@ export async function handleGh(client, chatId, cmd) {
   if (!res.ok)
     return client.sendText(chatId, `کلون ناموفق: HTTP ${res.status}`);
 
-  const buf = new Uint8Array(await res.arrayBuffer());
+  const buf = await readLimited(res);
   const filename = `${owner}-${repo}-${branch}.zip`;
   return client.sendDocumentBytes(
     chatId,
