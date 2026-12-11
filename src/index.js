@@ -97,13 +97,15 @@ async function handleSetup(request, env) {
     return new Response('Unauthorized', { status: 401 });
   }
 
-  const workerUrl = env[cfg.url];
   const token = env[cfg.token];
-  if (!token || !workerUrl) {
+  if (!token) {
     return new Response(`Missing secrets for ${platform}`, { status: 500 });
   }
 
-  const body = { url: workerUrl.replace(/\/+$/, '') + webhookPath(platform, secret) };
+  // The public URL comes from this request itself, so WORKER_URL does not need to be
+  // configured before the first deploy (when its value does not exist yet).
+  const configuredUrl = (env[cfg.url] || url.origin).replace(/\/+$/, '');
+  const body = { url: configuredUrl + webhookPath(platform, secret) };
   // Bale's setWebhook takes only url; the secret travels in the path.
   if (platform === 'tg') body.secret_token = secret;
 

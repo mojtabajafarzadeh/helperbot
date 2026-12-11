@@ -7,10 +7,8 @@ const BASE = 'https://helperbot.example.workers.dev';
 const makeEnv = () => ({
   TG_BOT_TOKEN: 'tg-token',
   TG_WEBHOOK_SECRET: 'tg-secret',
-  WORKER_URL: BASE,
   BALE_BOT_TOKEN: 'bale-token',
   BALE_WEBHOOK_SECRET: 'bale-secret',
-  BALE_WORKER_URL: BASE,
   ADMIN_TG_IDS: '42',
   ADMIN_BALE_IDS: '42',
   BOT_KV: { get: async () => null, put: async () => {} },
@@ -130,6 +128,25 @@ describe('/setup', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://api.telegram.org/bottg-token/setWebhook');
     expect(JSON.parse(init.body)).toEqual({ url: `${BASE}/webhook`, secret_token: 'tg-secret' });
+  });
+
+  it('derives the webhook URL from the setup request when no worker URL is configured', async () => {
+    const env = makeEnv();
+    delete env.WORKER_URL;
+    delete env.BALE_WORKER_URL;
+    const res = await worker.fetch(
+      new Request('https://custom.example/setup?platform=tg', {
+        headers: { 'X-Setup-Key': 'tg-secret' },
+      }),
+      env
+    );
+    expect(res.status).toBe(200);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.telegram.org/bottg-token/setWebhook');
+    expect(JSON.parse(init.body)).toEqual({
+      url: 'https://custom.example/webhook',
+      secret_token: 'tg-secret',
+    });
   });
 
   it('rejects a wrong setup key', async () => {

@@ -23,29 +23,31 @@ forks this repository into your GitHub account, creates the `BOT_KV` namespace a
 Nothing else is required: no CLI, no local `wrangler` install, no manual resource
 creation — the placeholders in `wrangler.toml` are filled in for you on this path.
 
-1. **Fill in the secrets.** The setup page asks for the names listed in
-   `.dev.vars.example`; you can also set them later under
-   **Workers & Pages → helperbot → Settings → Variables and Secrets**.
+1. **Fill in the required secrets.** The setup page asks for the uncommented names in
+   `.dev.vars.example`. Bale credentials are commented out there because they are
+   optional; uncomment them only if you also use Bale. You can also set secrets later
+   under **Workers & Pages → helperbot → Settings → Variables and Secrets**.
 
    | Name | Value |
    | --- | --- |
    | `TG_BOT_TOKEN` | Telegram bot token from @BotFather |
    | `TG_WEBHOOK_SECRET` | any random string; checked in the `X-Telegram-Bot-Api-Secret-Token` header |
-   | `WORKER_URL` | this Worker's URL, e.g. `https://helperbot.<subdomain>.workers.dev` |
-   | `BALE_BOT_TOKEN` | Bale bot token from @BotFather |
-   | `BALE_WEBHOOK_SECRET` | any random string; part of Bale's webhook path |
-   | `BALE_WORKER_URL` | the same Worker URL |
+   | `BALE_BOT_TOKEN` *(optional)* | Bale bot token from @BotFather |
+   | `BALE_WEBHOOK_SECRET` *(optional)* | any random string; part of Bale's webhook path |
+
+   No `WORKER_URL` is needed during setup: `/setup` derives this Worker's public URL
+   from the request itself, so it never asks you to enter an address that only exists
+   after the first deploy.
 
    `ADMIN_TG_IDS`, `ALLOWED_TG_IDS`, `ADMIN_BALE_IDS`, `ALLOWED_BALE_IDS` and
    `RATE_LIMIT_PER_HOUR` are plain variables, already declared in `[vars]`; edit them in
    the dashboard whenever you like (comma-separated IDs, `/id` shows yours).
 
-2. **Copy the Worker URL** from the Worker's overview page and use it for `WORKER_URL`
-   and `BALE_WORKER_URL` (no trailing slash).
-
-3. **Register the webhooks once per platform.** Replace `YOUR_WORKER_URL` and the secret
-   values, then run the matching command. Each call goes through the Worker, so it needs
-   no local network and no CLI. `/setup` is a **GET** endpoint — it returns 404 for a POST.
+2. **Register the webhooks once per platform.** Replace `YOUR_WORKER_URL` with the
+   deployed Worker's address and run the matching command. Each call goes through the
+   Worker, so it needs no local network and no CLI. `/setup` is a **GET** endpoint —
+   it returns 404 for a POST. The Worker derives the webhook URL from the request host,
+   so no worker-URL secret needs to be configured first.
 
    ```bash
    # Telegram
@@ -82,7 +84,7 @@ not needed for the one-click flow.
 
 ```bash
 npm install
-npx wrangler secret put TG_BOT_TOKEN        # and the other five secrets
+npx wrangler secret put TG_BOT_TOKEN        # and TG_WEBHOOK_SECRET; add the BALE_* pair only if you use Bale
 npm run deploy
 ```
 

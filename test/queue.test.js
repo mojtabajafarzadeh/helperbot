@@ -20,7 +20,6 @@ function fakeKV(initial = {}) {
 const makeEnv = (extra = {}) => ({
   TG_BOT_TOKEN: 'tg-token',
   TG_WEBHOOK_SECRET: 'tg-secret',
-  WORKER_URL: `https://${SELF}`,
   ADMIN_TG_IDS: '42',
   BOT_KV: fakeKV(),
   UPDATES: fakeQueue(),

@@ -54,7 +54,9 @@ RATE_LIMIT_PER_HOUR = "10"
 # .dev.vars.example to .dev.vars for local development.
 #   TG_BOT_TOKEN          -> Telegram bot token from @BotFather
 #   TG_WEBHOOK_SECRET     -> random string, checked in the X-Telegram-Bot-Api-Secret-Token header
-#   WORKER_URL            -> public Worker URL used by setWebhook (no trailing slash)
-#   BALE_BOT_TOKEN        -> Bale bot token from @BotFather
-#   BALE_WEBHOOK_SECRET   -> random string, part of the Bale webhook path: /webhook/bale/<secret>
-#   BALE_WORKER_URL       -> the same Worker URL, used by Bale's setWebhook
+#   BALE_BOT_TOKEN        -> optional Bale bot token (commented out in .dev.vars.example)
+#   BALE_WEBHOOK_SECRET   -> optional Bale secret, part of the webhook path
+#
+# Note: no WORKER_URL secret is needed. /setup derives this Worker's public URL from
+# the request itself, so the Deploy Button does not ask for an address that only
+# exists after the first deploy. A manual Wrangler script can still use WORKER_URL.

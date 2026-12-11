@@ -25,7 +25,6 @@ function makeEnv(extra = {}) {
   return {
     TG_BOT_TOKEN: 'tg-token',
     TG_WEBHOOK_SECRET: 'tg-secret',
-    WORKER_URL: BASE,
     ADMIN_TG_IDS: String(ADMIN),
     ALLOWED_TG_IDS: String(USER),
     BOT_KV: fakeKV(),
