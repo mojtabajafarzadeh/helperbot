@@ -61,6 +61,20 @@ creation — the placeholders in `wrangler.toml` are filled in for you on this p
    accepted at `/webhook` and checked against `X-Telegram-Bot-Api-Secret-Token` (401 on
    mismatch); Bale's lives at `/webhook/bale/<BALE_WEBHOOK_SECRET>`.
 
+## Requirements
+
+- **Node.js 22.12 or newer.** It is pinned in `.nvmrc` and in `package.json` `engines`,
+  so Cloudflare Workers Builds — and therefore the Deploy Button — use it; `vitest` 5
+  requires it. With an older local Node, run `nvm use 22` before `npm install`,
+  `npm test` or `npm run deploy`.
+- A Cloudflare account. The one-click path creates the KV namespace and the queue for
+  you; the Wrangler path below needs them to exist already.
+
+> ⚠️ **Important:** if the build fails with "Missing package", `Missing: vitest@… from
+> lock file` or an integrity error, `package-lock.json` is out of date. Run `npm install`
+> locally with Node 22 and commit the updated lock file before pushing — Cloudflare
+> Builds runs a strict `npm ci` and does not fall back to `npm install`.
+
 ## Deploy with Wrangler (optional)
 
 This path is an **alternative** to the button, for people who already use the CLI. It is

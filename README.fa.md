@@ -48,6 +48,13 @@
 
    هر بار توکن یا آدرس ورکر عوض شد، همان دستور را دوباره اجرا کنید. وب‌هوک تلگرام در `/webhook` با هدر `X-Telegram-Bot-Api-Secret-Token` بررسی می‌شود (در صورت عدم تطابق 401)؛ وب‌هوک بله در `/webhook/bale/<BALE_WEBHOOK_SECRET>` است.
 
+## پیش‌نیازها
+
+- **Node.js نسخه ۲۲.۱۲ یا بالاتر.** در `.nvmrc` و در فیلد `engines` فایل `package.json` پین شده است تا Cloudflare Workers Builds — و در نتیجه دکمه Deploy — از همان استفاده کند؛ `vitest` 5 به آن نیاز دارد. اگر Node محلی قدیمی‌تر است، پیش از `npm install`، `npm test` یا `npm run deploy` دستور `nvm use 22` را اجرا کنید.
+- یک حساب Cloudflare. در مسیر استقرار با یک کلیک، فضای KV و صف برایتان ساخته می‌شود؛ در مسیر Wrangler پایین باید از قبل وجود داشته باشند.
+
+> ⚠️ **نکته مهم:** اگر هنگام دیپلوی با خطاهایی مانند "Missing package"، `Missing: vitest@… from lock file` یا خطای integrity مواجه شدید، فایل `package-lock.json` شما به‌روز نیست. با Node 22 دستور `npm install` را در سیستم محلی خود اجرا کنید و فایل lock به‌روزشده را قبل از push کامیت کنید — Cloudflare Builds از `npm ci` سخت‌گیرانه استفاده می‌کند و به `npm install` برنمی‌گردد.
+
 ## استقرار با Wrangler (اختیاری)
 
 این مسیر **جایگزین** دکمه است، برای کسانی که از قبل با CLI کار می‌کنند؛ برای استقرار با یک کلیک لازم نیست.
