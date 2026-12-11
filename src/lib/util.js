@@ -34,18 +34,30 @@ function clampInt(v, min, max, def) {
   return Math.min(Math.max(n, min), max);
 }
 
+const NAMED_ENTITIES = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+};
+
+// Single pass, so an encoded entity such as &amp;lt; comes out as the text &lt;
+// and is not decoded a second time.
 export function decodeHtml(s) {
-  return s
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) =>
-      String.fromCodePoint(parseInt(h, 16))
-    )
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ');
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, body) => {
+    if (body[0] === '#') {
+      const hex = body[1] === 'x' || body[1] === 'X';
+      const cp = parseInt(hex ? body.slice(2) : body.slice(1), hex ? 16 : 10);
+      try {
+        return String.fromCodePoint(cp);
+      } catch {
+        return all;
+      }
+    }
+    return NAMED_ENTITIES[body.toLowerCase()] ?? all;
+  });
 }
 
 export function safeName(s, fallback = 'file') {
