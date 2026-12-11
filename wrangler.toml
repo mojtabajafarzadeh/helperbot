@@ -30,14 +30,13 @@ max_batch_size = 1
 max_retries = 3
 
 # Access control (task 2). BOT_KV holds the private/public mode, the dedupe keys and the
-# public-mode rate-limit counters. The Deploy to Cloudflare button creates this namespace
-# and replaces both placeholders; a manual Wrangler deployment pastes the ids of its own
-# namespace here first. Without a usable binding the mode reads as "private", dedupe is
-# skipped and /mode cannot save changes.
+# public-mode rate-limit counters. The id and preview_id fields are intentionally
+# omitted: Wrangler automatically provisions a KV namespace for this binding on deploy
+# (and on `wrangler dev`), so no account-specific id has to live in this template.
+# Without a usable binding the mode reads as "private", dedupe is skipped and /mode
+# cannot save changes.
 [[kv_namespaces]]
 binding = "BOT_KV"
-id = "<placeholder-id>"
-preview_id = "<placeholder-preview-id>"
 
 [vars]
 # Comma-separated numeric user IDs. Send /id to the bot to see your own.

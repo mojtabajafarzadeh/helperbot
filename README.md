@@ -18,10 +18,12 @@ A Telegram/Bale bot running on **Cloudflare Workers** — a bridge between your 
 ## One-click deploy
 
 Click the button above, sign in to Cloudflare and choose **Save and deploy**. Cloudflare
-forks this repository into your GitHub account, creates the `BOT_KV` namespace and the
-`helperbot-updates` queue, writes their ids into `wrangler.toml`, and deploys the Worker.
-Nothing else is required: no CLI, no local `wrangler` install, no manual resource
-creation — the placeholders in `wrangler.toml` are filled in for you on this path.
+forks this repository into your GitHub account and deploys the Worker. The `BOT_KV`
+namespace binding in `wrangler.toml` deliberately omits its namespace id, so Wrangler
+automatically provisions (and links) a namespace for it in your account on deploy; the
+`helperbot-updates` queue is provisioned the same way. No account-specific ids live in
+this template, and nothing else is required: no CLI, no local `wrangler` install, and no
+manual resource creation on this path.
 
 1. **Fill in the required secrets.** The setup page asks for the uncommented names in
    `.dev.vars.example`. Bale credentials are commented out there because they are
@@ -69,8 +71,8 @@ creation — the placeholders in `wrangler.toml` are filled in for you on this p
   so Cloudflare Workers Builds — and therefore the Deploy Button — use it; `vitest` 5
   requires it. With an older local Node, run `nvm use 22` before `npm install`,
   `npm test` or `npm run deploy`.
-- A Cloudflare account. The one-click path creates the KV namespace and the queue for
-  you; the Wrangler path below needs them to exist already.
+- A Cloudflare account. On both deploy paths, Wrangler automatically provisions the
+  KV namespace (the binding omits its id) and the queue on first deploy.
 
 > ⚠️ **Important:** if the build fails with "Missing package", `Missing: vitest@… from
 > lock file` or an integrity error, `package-lock.json` is out of date. Run `npm install`
@@ -88,18 +90,17 @@ npx wrangler secret put TG_BOT_TOKEN        # and TG_WEBHOOK_SECRET; add the BAL
 npm run deploy
 ```
 
-- `<placeholder-id>` and `<placeholder-preview-id>` in `wrangler.toml` are replaced
-  automatically **only** by the Deploy to Cloudflare button. If you deploy manually,
-  replace them first with the real KV namespace ids from the dashboard
-  (**Workers & Pages → KV**), and make sure a `helperbot-updates` queue exists
-  (**Workers & Pages → Queues**). Wrangler rejects the placeholder strings, so a manual
-  deploy that still contains them fails.
-- Then run the same `/setup` calls as in step 3.
+- The `BOT_KV` binding omits `id`/`preview_id` on purpose, so Wrangler automatically
+  provisions and links a KV namespace in your account on `npm run deploy` (pin requires
+  Wrangler `>= 4.45.0`; this repo locks `4.171.1`). A `helperbot-updates` queue is
+  provisioned the same way on deploy. If you prefer an existing namespace, add its real
+  `id`/`preview_id` to the binding in `wrangler.toml` yourself.
+- Then run the same `/setup` calls as in step 2.
 
 ## Bale + Telegram simultaneously
 
 The same Worker serves both messengers; Bale's Bot API is Telegram-compatible. Set the
-`BALE_*` secrets from the table above and call `/setup?platform=bale` once (step 3);
+`BALE_*` secrets from the table above and call `/setup?platform=bale` once (step 2);
 Telegram with its own token and secret is registered by `/setup?platform=tg`.
 
 - Both platforms use the same `/setup` endpoint — Telegram uses `?platform=tg` (→ `/webhook`), Bale `?platform=bale` (→ `/webhook/bale/<BALE_WEBHOOK_SECRET>`).
@@ -125,7 +126,7 @@ The webhook checks the request, puts the command on a Cloudflare Queue and retur
 - **Who is who**: `ADMIN_TG_IDS`, `ALLOWED_TG_IDS`, `ADMIN_BALE_IDS`, `ALLOWED_BALE_IDS` in `wrangler.toml` `[vars]` (comma-separated IDs). Admins are always allowed. Send `/id` to the bot to see your ID; it works in both modes.
 - **Admin commands**: `/mode` shows the mode, `/mode public` and `/mode private` change it.
 - **Public mode**: each non-admin gets `RATE_LIMIT_PER_HOUR` requests per hour (default 10) for `/dl`, `/html`, `/tg` and `/gh`. `/dl` and `/html` refuse localhost, private IP ranges and the Worker's own hostname, including after redirects.
-- **Setup**: the Deploy to Cloudflare button provisions the `BOT_KV` namespace declared in `wrangler.toml`; a manual deploy pastes its own namespace ids over the placeholders. Workers KV Free allows 1,000 writes per day (checked on Cloudflare's limits page), and both dedupe and public-mode rate limiting write per command, so a busy bot will need the Paid plan.
+- **Setup**: the `BOT_KV` binding in `wrangler.toml` omits its namespace id, so Wrangler automatically provisions and links a namespace in your account on deploy; add a real `id`/`preview_id` only if you want to pin an existing namespace. Workers KV Free allows 1,000 writes per day (checked on Cloudflare's limits page), and both dedupe and public-mode rate limiting write per command, so a busy bot will need the Paid plan.
 - **Plans**: Queues on Workers Free allow 10,000 operations per day with 24 h retention; each update uses about 3 operations. The Workers Free CPU limit is 10 ms per request, which `/html`, `/tg` and `/dl` may exceed on large pages. Workers Paid lifts both limits. Check the current numbers before you deploy.
 
 ## Structure
