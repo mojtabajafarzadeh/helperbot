@@ -38,18 +38,17 @@ max_retries = 3
 [[kv_namespaces]]
 binding = "BOT_KV"
 
-# No [vars] are declared here on purpose: the Deploy to Cloudflare button treats
-# every name in [vars] as a required field and blocks the deploy until it is
-# filled in. Optional values (access IDs, rate limit, and the TG_*/BALE_* tokens
-# and webhook secrets) live in .dev.vars.example instead — the button prompts for
-# those names there, every field can be left empty, and a platform activates only
-# when both its token and webhook secret are set. The code already tolerates
-# empty/absent values (see src/lib/access.js and src/lib/platforms.js).
+# No [vars] here on purpose: the Deploy to Cloudflare button turns every name
+# in [vars] (and every uncommented name in .dev.vars.example) into a REQUIRED
+# setup-page field, so nothing optional is declared in either place. Optional
+# values are added after deploy in the dashboard (or with
+# `npx wrangler secret put <NAME>`), where the code already tolerates their
+# absence (see src/lib/access.js and src/lib/platforms.js).
 [vars]
 
 # Secrets. Never put values here: they would be stored in plain text. Set them
-# with `npx wrangler secret put <NAME>` (or the Deploy button's prompt, which
-# reads .dev.vars.example):
+# after deployment under Workers & Pages -> helperbot -> Settings -> Variables
+# and Secrets, or with `npx wrangler secret put <NAME>`:
 #   TG_BOT_TOKEN          -> optional Telegram bot token (plus TG_WEBHOOK_SECRET)
 #   TG_WEBHOOK_SECRET     -> random string, checked in the X-Telegram-Bot-Api-Secret-Token header
 #   BALE_BOT_TOKEN        -> optional Bale bot token

@@ -25,26 +25,26 @@ automatically provisions (and links) a namespace for it in your account on deplo
 this template, and nothing else is required: no CLI, no local `wrangler` install, and no
 manual resource creation on this path.
 
-1. **Optional fields.** The setup page prompts for every (uncommented) name in
-   `.dev.vars.example`, but **all of them are optional — leaving any field empty
-   does not block the deploy**. Fill in only what you need now; the rest can be set
-   later under **Workers & Pages → helperbot → Settings → Variables and Secrets**.
-   A platform becomes active only when both its token and webhook secret are set.
+1. **No fields to fill in.** The setup page asks for nothing: `[vars]` in
+   `wrangler.toml` is empty and `.dev.vars.example` has no uncommented names,
+   because the Deploy button turns every such name into a **required** field and
+   blocks the deploy until it is filled. So the Worker deploys as-is; everything
+   below is optional and is added afterwards under
+   **Workers & Pages → helperbot → Settings → Variables and Secrets** (or with
+   `npx wrangler secret put <NAME>`). A platform becomes active only when both
+   its token and webhook secret are set.
 
    | Name | Value |
    | --- | --- |
-   | `TG_BOT_TOKEN` *(optional)* | Telegram bot token from @BotFather |
-   | `TG_WEBHOOK_SECRET` *(optional)* | any random string; checked in the `X-Telegram-Bot-Api-Secret-Token` header |
-   | `BALE_BOT_TOKEN` *(optional)* | Bale bot token from @BotFather |
-   | `BALE_WEBHOOK_SECRET` *(optional)* | any random string; part of Bale's webhook path |
-   | `ADMIN_TG_IDS` *(optional)* | comma-separated Telegram admin user IDs (`/id` shows yours) |
-   | `ALLOWED_TG_IDS` *(optional)* | comma-separated Telegram allowed user IDs |
-   | `ADMIN_BALE_IDS` *(optional)* | comma-separated Bale admin user IDs |
-   | `ALLOWED_BALE_IDS` *(optional)* | comma-separated Bale allowed user IDs |
-   | `RATE_LIMIT_PER_HOUR` *(optional, default `10`)* | per-user public-mode requests per hour |
-
-   `[vars]` in `wrangler.toml` is intentionally empty: the Deploy button treats every
-   name there as required, so the optional values live in `.dev.vars.example` instead.
+   | `TG_BOT_TOKEN` *(secret, optional)* | Telegram bot token from @BotFather |
+   | `TG_WEBHOOK_SECRET` *(secret, optional)* | any random string; checked in the `X-Telegram-Bot-Api-Secret-Token` header |
+   | `BALE_BOT_TOKEN` *(secret, optional)* | Bale bot token from @BotFather |
+   | `BALE_WEBHOOK_SECRET` *(secret, optional)* | any random string; part of Bale's webhook path |
+   | `ADMIN_TG_IDS` *(variable, optional)* | comma-separated Telegram admin user IDs (`/id` shows yours) |
+   | `ALLOWED_TG_IDS` *(variable, optional)* | comma-separated Telegram allowed user IDs |
+   | `ADMIN_BALE_IDS` *(variable, optional)* | comma-separated Bale admin user IDs |
+   | `ALLOWED_BALE_IDS` *(variable, optional)* | comma-separated Bale allowed user IDs |
+   | `RATE_LIMIT_PER_HOUR` *(variable, optional, default `10`)* | per-user public-mode requests per hour |
 
    No `WORKER_URL` is needed during setup: `/setup` derives this Worker's public URL
    from the request itself, so it never asks you to enter an address that only exists
