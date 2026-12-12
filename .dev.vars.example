@@ -1,12 +1,20 @@
-# Optional platform secrets.
-# The Deploy to Cloudflare button only prompts for uncommented lines in this file.
-# With no uncommented secrets, the Worker deploys with only the resources declared
-# in wrangler.toml (BOT_KV and helperbot-updates). Each platform becomes active
-# only when its token and webhook secret are both set; telegram/bale are optional.
-# Values are stored as Worker secrets, not as plain-text vars.
-# With Wrangler, use `npx wrangler secret put <NAME>`, or copy this file to
-# .dev.vars (git-ignored) for local development.
-#TG_BOT_TOKEN=
-#TG_WEBHOOK_SECRET=
-#BALE_BOT_TOKEN=
-#BALE_WEBHOOK_SECRET=
+# Variables prompted by the Deploy to Cloudflare button.
+# Every field below is OPTIONAL: leave it empty to skip it, or fill it in now and
+# change it later. Nothing here blocks the deploy.
+#   - Tokens/secrets are stored as Worker secrets (never plain-text vars).
+#     A platform becomes active only when BOTH its token and webhook secret are set.
+#   - ID lists are plain variables, applied only when non-empty.
+# With Wrangler use `npx wrangler secret put <NAME>` for secrets, or copy this
+# file to .dev.vars (git-ignored) for local development.
+# Telegram (optional)
+TG_BOT_TOKEN=
+TG_WEBHOOK_SECRET=
+# Bale (optional)
+BALE_BOT_TOKEN=
+BALE_WEBHOOK_SECRET=
+# Access control (optional plain vars; send /id to the bot to see your own ID)
+ADMIN_TG_IDS=
+ALLOWED_TG_IDS=
+ADMIN_BALE_IDS=
+ALLOWED_BALE_IDS=
+RATE_LIMIT_PER_HOUR=10

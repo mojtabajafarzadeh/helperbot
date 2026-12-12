@@ -38,20 +38,18 @@ max_retries = 3
 [[kv_namespaces]]
 binding = "BOT_KV"
 
+# No [vars] are declared here on purpose: the Deploy to Cloudflare button treats
+# every name in [vars] as a required field and blocks the deploy until it is
+# filled in. Optional values (access IDs, rate limit, and the TG_*/BALE_* tokens
+# and webhook secrets) live in .dev.vars.example instead — the button prompts for
+# those names there, every field can be left empty, and a platform activates only
+# when both its token and webhook secret are set. The code already tolerates
+# empty/absent values (see src/lib/access.js and src/lib/platforms.js).
 [vars]
-# Comma-separated numeric user IDs. Send /id to the bot to see your own.
-ADMIN_TG_IDS = ""
-ALLOWED_TG_IDS = ""
-ADMIN_BALE_IDS = ""
-ALLOWED_BALE_IDS = ""
-# Per-user requests per hour in public mode (admins are exempt).
-RATE_LIMIT_PER_HOUR = "10"
 
-# Secrets. Never put values here: they would be stored in plain text. The Deploy to
-# Cloudflare button reads the uncommented names from .dev.vars.example, and every line
-# there is commented out now, so the Worker deploys with no secrets at all. With
-# Wrangler use `npx wrangler secret put <NAME>`, or copy .dev.vars.example to .dev.vars
-# for local development.
+# Secrets. Never put values here: they would be stored in plain text. Set them
+# with `npx wrangler secret put <NAME>` (or the Deploy button's prompt, which
+# reads .dev.vars.example):
 #   TG_BOT_TOKEN          -> optional Telegram bot token (plus TG_WEBHOOK_SECRET)
 #   TG_WEBHOOK_SECRET     -> random string, checked in the X-Telegram-Bot-Api-Secret-Token header
 #   BALE_BOT_TOKEN        -> optional Bale bot token

@@ -25,11 +25,11 @@ automatically provisions (and links) a namespace for it in your account on deplo
 this template, and nothing else is required: no CLI, no local `wrangler` install, and no
 manual resource creation on this path.
 
-1. **Optional platform secrets.** The setup page asks only for uncommented names in
-   `.dev.vars.example`; every line there is commented out now, so the Worker can deploy
-   with no secrets at all. Add a platform later under
-   **Workers & Pages → helperbot → Settings → Variables and Secrets** when you want it:
-   a platform becomes active only when both its token and webhook secret are set.
+1. **Optional fields.** The setup page prompts for every (uncommented) name in
+   `.dev.vars.example`, but **all of them are optional — leaving any field empty
+   does not block the deploy**. Fill in only what you need now; the rest can be set
+   later under **Workers & Pages → helperbot → Settings → Variables and Secrets**.
+   A platform becomes active only when both its token and webhook secret are set.
 
    | Name | Value |
    | --- | --- |
@@ -37,17 +37,21 @@ manual resource creation on this path.
    | `TG_WEBHOOK_SECRET` *(optional)* | any random string; checked in the `X-Telegram-Bot-Api-Secret-Token` header |
    | `BALE_BOT_TOKEN` *(optional)* | Bale bot token from @BotFather |
    | `BALE_WEBHOOK_SECRET` *(optional)* | any random string; part of Bale's webhook path |
+   | `ADMIN_TG_IDS` *(optional)* | comma-separated Telegram admin user IDs (`/id` shows yours) |
+   | `ALLOWED_TG_IDS` *(optional)* | comma-separated Telegram allowed user IDs |
+   | `ADMIN_BALE_IDS` *(optional)* | comma-separated Bale admin user IDs |
+   | `ALLOWED_BALE_IDS` *(optional)* | comma-separated Bale allowed user IDs |
+   | `RATE_LIMIT_PER_HOUR` *(optional, default `10`)* | per-user public-mode requests per hour |
+
+   `[vars]` in `wrangler.toml` is intentionally empty: the Deploy button treats every
+   name there as required, so the optional values live in `.dev.vars.example` instead.
 
    No `WORKER_URL` is needed during setup: `/setup` derives this Worker's public URL
    from the request itself, so it never asks you to enter an address that only exists
    after the first deploy.
 
-   `ADMIN_TG_IDS`, `ALLOWED_TG_IDS`, `ADMIN_BALE_IDS`, `ALLOWED_BALE_IDS` and
-   `RATE_LIMIT_PER_HOUR` are optional plain variables, already declared in `[vars]`
-   with empty/default values; edit them in the dashboard whenever you like
-   (comma-separated IDs, `/id` shows yours). With no IDs configured the bot stays in
-   private mode — it still answers `/id`, but unlisted users get no reply and trigger
-   no outbound work.
+   With no IDs configured the bot stays in private mode — it still answers `/id`, but
+   unlisted users get no reply and trigger no outbound work.
 
 2. **Register the webhooks once per platform.** Replace `YOUR_WORKER_URL` with the
    deployed Worker's address and run the matching command. Each call goes through the
