@@ -109,7 +109,7 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
     }
     totalBytes += bytes.byteLength;
     // Saved under the path after redirects: /dir → /dir/ becomes dir/index.html.
-    files[pathFor(finalUrl, files)] = bytes;
+    files[pathFor(finalUrl, files, isHtml)] = bytes;
     // Recorded only once the page is really stored: a transient failure must not let a
     // redirect alias poison the dedupe and lose the page on its next visit.
     savedFinal.add(finalKey);
@@ -139,16 +139,42 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
   );
 }
 
-function pathFor(url, files) {
+function pathFor(url, files, isHtml) {
   const u = new URL(url);
-  let p = u.pathname && u.pathname !== '/' ? u.pathname : '/index.html';
-  if (p.endsWith('/')) p += 'index.html';
+  let p = u.pathname && u.pathname !== '/' ? u.pathname : '/';
+  if (p.endsWith('/')) {
+    p += 'index.html';
+  } else if (isHtml && !/\.[a-z0-9]+$/i.test(p)) {
+    // Extensionless HTML pages get an /index.html tail, so /blog stays a folder
+    // and browsers open the saved page as HTML.
+    p += '/index.html';
+  }
   let key = p.replace(/^\//, '');
-  if (u.search) key += '_' + hash(u.search);
+  if (u.search) {
+    const suffix = '_' + hash(u.search);
+    // The query hash goes before the extension: blog/index.html?p=2 becomes
+    // blog/index_<hash>.html, never blog/index.html_<hash>.
+    const dot = key.lastIndexOf('.');
+    const slash = key.lastIndexOf('/');
+    key = dot > slash ? key.slice(0, dot) + suffix + key.slice(dot) : key + suffix;
+  }
   const orig = key;
   let i = 1;
-  while (files[key]) key = `${orig}-${i++}`;
+  while (files[key] || collides(files, key)) key = `${orig}-${i++}`;
   return key;
+}
+
+// A zip entry cannot be both a file and a folder. Reject any candidate that is a
+// folder prefix of an existing entry, or has an existing entry as a folder prefix.
+function collides(files, key) {
+  const parts = key.split('/');
+  let prefix = '';
+  for (let i = 0; i < parts.length - 1; i++) {
+    prefix = prefix ? `${prefix}/${parts[i]}` : parts[i];
+    if (Object.hasOwn(files, prefix)) return true;
+  }
+  const folder = key + '/';
+  return Object.keys(files).some((existing) => existing.startsWith(folder));
 }
 
 function hash(s) {

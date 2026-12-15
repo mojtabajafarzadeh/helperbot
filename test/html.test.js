@@ -157,9 +157,9 @@ describe('/html page quota', () => {
     const [, zip] = client.sendDocumentBytes.mock.calls[0];
     // Three HTML pages, plus the two assets found on the home page.
     expect(Object.keys(unzipSync(zip)).sort()).toEqual([
-      'a',
+      'a/index.html',
       'app.js',
-      'b',
+      'b/index.html',
       'index.html',
       'style.css',
     ]);
@@ -200,7 +200,7 @@ describe('/html redirect deduplication', () => {
     const client = fakeClient();
     await handleHtml(client, 1, { name: 'html', args: { url: `${BASE}/real`, pages: 5 } }, {});
     const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1]));
-    expect(names).toEqual(['real']);
+    expect(names).toEqual(['real/index.html']);
     expect(client.sendDocumentBytes.mock.calls[0][3]).toContain('1 از 5');
     // Each alias costs a fetch plus its redirect hop (/real, /x, /real, /y, /real),
     // but the page body is stored and counted only once.
@@ -264,7 +264,7 @@ describe('/html page and asset priority', () => {
     const client = fakeClient();
     await handleHtml(client, 1, { name: 'html', args: { url: BASE, pages: 5 } }, {});
     const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1])).sort();
-    expect(names).toEqual(['a', 'app.js', 'index.html', 'style.css']);
+    expect(names).toEqual(['a/index.html', 'app.js', 'index.html', 'style.css']);
     expect(client.sendDocumentBytes.mock.calls[0][3]).toContain('2 از 5');
   });
 
@@ -295,6 +295,78 @@ describe('/html page and asset priority', () => {
   });
 });
 
+describe('/html zip entry paths', () => {
+  it('stores nested extensionless pages as index.html files', async () => {
+    serveSite({
+      [`${BASE}/`]: html('<a href="/blog">blog</a>'),
+      [`${BASE}/blog`]: html('<a href="/blog/post">post</a>'),
+      [`${BASE}/blog/post`]: html('POST'),
+    });
+    const client = fakeClient();
+    await handleHtml(client, 1, { name: 'html', args: { url: BASE, pages: 5 } }, {});
+    const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1])).sort();
+    expect(names).toEqual(['blog/index.html', 'blog/post/index.html', 'index.html']);
+  });
+
+  it('never makes one zip entry a folder prefix of another', async () => {
+    serveSite({
+      [`${BASE}/`]: html('<a href="/a">a</a><a href="/a/b">ab</a>'),
+      [`${BASE}/a`]: html('A'),
+      [`${BASE}/a/b`]: html('AB'),
+    });
+    const client = fakeClient();
+    await handleHtml(client, 1, { name: 'html', args: { url: BASE, pages: 5 } }, {});
+    const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1]));
+    for (const a of names) {
+      for (const b of names) {
+        if (a !== b) expect(b.startsWith(a + '/')).toBe(false);
+      }
+    }
+  });
+
+  it('keeps dotted .html and asset paths unchanged', async () => {
+    serveSite({
+      [`${BASE}/`]: html('<a href="/a.html">a</a><link href="/style.css">'),
+      [`${BASE}/a.html`]: html('A'),
+      [`${BASE}/style.css`]: new Response('body{}', {
+        headers: { 'content-type': 'text/css' },
+      }),
+    });
+    const client = fakeClient();
+    await handleHtml(client, 1, { name: 'html', args: { url: BASE, pages: 5 } }, {});
+    const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1])).sort();
+    expect(names).toEqual(['a.html', 'index.html', 'style.css']);
+  });
+
+  it('puts the query hash before the extension', async () => {
+    serveSite({
+      [`${BASE}/blog?p=2`]: html('BLOG'),
+    });
+    const client = fakeClient();
+    await handleHtml(
+      client,
+      1,
+      { name: 'html', args: { url: `${BASE}/blog?p=2`, pages: 1 } },
+      {}
+    );
+    const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1]));
+    expect(names).toHaveLength(1);
+    expect(names[0]).toMatch(/^blog\/index_[^/]+\.html$/);
+  });
+
+  it('suffixes a later file that would collide with an existing folder', async () => {
+    serveSite({
+      [`${BASE}/`]: html('<a href="/x/y">xy</a><a href="/x">x</a>'),
+      [`${BASE}/x/y`]: html('XY'),
+      [`${BASE}/x`]: new Response('css', { headers: { 'content-type': 'text/css' } }),
+    });
+    const client = fakeClient();
+    await handleHtml(client, 1, { name: 'html', args: { url: BASE, pages: 5 } }, {});
+    const names = Object.keys(unzipSync(client.sendDocumentBytes.mock.calls[0][1])).sort();
+    expect(names).toEqual(['index.html', 'x-1', 'x/y/index.html']);
+  });
+});
+
 describe('/html transient failures', () => {
   it('stores a page that failed once and succeeded on the next visit', async () => {
     let hits = 0;
@@ -316,7 +388,7 @@ describe('/html transient failures', () => {
     // The first visit to /t failed; the second one, reached through the other alias,
     // must not be skipped as a duplicate.
     expect(names).toContain('index.html');
-    expect(names).toContain('t');
+    expect(names).toContain('t/index.html');
     expect(names).toHaveLength(2);
     expect(client.sendDocumentBytes.mock.calls[0][3]).toContain('2 از 5');
   });
