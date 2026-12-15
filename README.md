@@ -30,6 +30,13 @@ manual resource creation on this path.
 > at that point, not a bug. The bot does nothing until you also (2) add the platform
 > secrets below, and (3) register the webhooks. Both take a few minutes and are listed
 > in order; skip either one and the bot stays silent.
+>
+> ⚠️ **Make sure the `*.workers.dev` route is on.** Right after the deploy, open the
+> Worker → **Domains** and check that the toggle next to your
+> `<worker>.workers.dev` address is enabled. The template sets `workers_dev = true`,
+> but a Deploy Button deployment can still leave that toggle off — then webhook
+> requests never reach the Worker and the bot stays silent, even after a successful
+> `/setup`. Turn the toggle on and re-run the webhook registration in step 2.
 
 1. **Add the platform secrets (required to activate a platform).** The setup page asks
    for nothing: `[vars]` in `wrangler.toml` is empty and `.dev.vars.example` has no
