@@ -39,8 +39,15 @@ describe('/gh', () => {
     fetchMock.mockResolvedValue(new Response('no', { status: 404 }));
     const client = fakeClient();
     await handleGh(client, 1, gh('owner/missing'));
-    expect(client.sendText).toHaveBeenCalledWith(1, 'کلون ناموفق: HTTP 404');
+    expect(client.sendText).toHaveBeenCalledWith(1, 'ریپو پیدا نشد یا خصوصی است.');
     expect(client.sendDocumentBytes).not.toHaveBeenCalled();
+  });
+
+  it('keeps the HTTP status for non-404 failures', async () => {
+    fetchMock.mockResolvedValue(new Response('no', { status: 500 }));
+    const client = fakeClient();
+    await handleGh(client, 1, gh('owner/repo'));
+    expect(client.sendText).toHaveBeenCalledWith(1, 'کلون ناموفق: HTTP 500');
   });
 
   it('rejects a malformed repo name without fetching', async () => {

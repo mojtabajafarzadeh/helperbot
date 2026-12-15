@@ -11,6 +11,9 @@ export async function handleGh(client, chatId, cmd, opts = {}) {
 
   const url = `https://codeload.github.com/${owner}/${repo}/zip/HEAD`;
   const res = await fetch(url, { redirect: 'follow' });
+  if (res.status === 404) {
+    return client.sendText(chatId, 'ریپو پیدا نشد یا خصوصی است.');
+  }
   if (!res.ok)
     return client.sendText(chatId, `کلون ناموفق: HTTP ${res.status}`);
 

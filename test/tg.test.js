@@ -45,7 +45,7 @@ describe('/tg with saved fixtures', () => {
   });
 
   it('paginates with ?before= to return 50 messages, oldest first', async () => {
-    const out = await collectMessages('varzesh3', 50);
+    const { messages: out } = await collectMessages('varzesh3', 50);
     expect(out).toHaveLength(50);
     expect(out[0]).toBe('message 11');
     expect(out[49]).toBe('line one\nline two');
@@ -57,7 +57,7 @@ describe('/tg with saved fixtures', () => {
   });
 
   it('keeps line breaks, nested markup and entities', async () => {
-    const out = await collectMessages('varzesh3', 5);
+    const { messages: out } = await collectMessages('varzesh3', 5);
     expect(out).toEqual([
       'message 56',
       'link text',
@@ -69,7 +69,7 @@ describe('/tg with saved fixtures', () => {
 
   it('stops when Telegram ignores ?before and returns the same page', async () => {
     fetchMock.mockImplementation(async () => new Response(fixture('tg-latest.html')));
-    const out = await collectMessages('varzesh3', 50);
+    const { messages: out } = await collectMessages('varzesh3', 50);
     expect(out).toHaveLength(20);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -91,6 +91,29 @@ describe('/tg with saved fixtures', () => {
     const client = fakeClient();
     await handleTg(client, 1, cmd(5));
     expect(sentText(client)).toBe('خواندن کانال ناموفق: HTTP 404');
+  });
+
+  it('notes when fewer text messages exist than requested', async () => {
+    fetchMock.mockImplementation(async () => new Response(fixture('tg-latest.html')));
+    const client = fakeClient();
+    await handleTg(client, 1, cmd(50));
+    expect(sentText(client)).toContain('(فقط 20 پیام متنی پیدا شد');
+  });
+
+  it('trims oldest messages when the output would blow the subrequest budget', async () => {
+    const long = 'x'.repeat(8000);
+    const page = Array.from({ length: 20 }, (_, i) =>
+      `<div data-post="c/${100 + i}"><div class="tgme_widget_message_text">${long}${i}</div></div>`
+    ).join('');
+    fetchMock.mockResolvedValue(new Response(page, { headers: { 'content-type': 'text/html' } }));
+    const client = fakeClient();
+    await handleTg(client, 1, cmd(20));
+    const text = sentText(client);
+    expect(text).toContain('(فقط ');
+    // 8 page fetches (the same page repeats, pagination stops on page 2) plus at
+    // most ~20 send chunks plus headroom must stay under the 50 free-plan cap.
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(8);
+    expect(text.length).toBeLessThan(20 * 8000);
   });
 
   it('says so when the channel has no text messages', async () => {

@@ -9,10 +9,12 @@ const TEXT_OPEN_RE = /<div class="tgme_widget_message_text[^"]*"[^>]*>/;
 export async function handleTg(client, chatId, cmd) {
   const chan = cmd.args.channel;
   if (!chan) return client.sendText(chatId, 'نام کانال را بنویسید.');
+  const requested = cmd.args.count;
 
   let messages;
+  let pagesFetched = 0;
   try {
-    messages = await collectMessages(chan, cmd.args.count);
+    ({ messages, pagesFetched } = await collectMessages(chan, requested));
   } catch (e) {
     return client.sendText(chatId, e.message);
   }
@@ -24,20 +26,40 @@ export async function handleTg(client, chatId, cmd) {
     );
   }
 
+  // sendText chunks at 4000 characters; each chunk is one subrequest. Keep
+  // fetches + chunks + headroom under the 50-subrequest free-plan ceiling by
+  // dropping the oldest messages (the note below says so).
+  const header = `📢 @${chan} — آخرین پیام‌ها:\n\n`;
+  const noteFor = (n) =>
+    `(فقط ${n} پیام متنی پیدا شد؛ پست‌های بدون متن نادیده گرفته شدند.)`;
+  const budget = 40;
+  while (messages.length > 0) {
+    const body = messages.map((m, i) => `${i + 1}. ${m}`).join('\n\n');
+    const full =
+      header + body + (messages.length < requested ? `\n\n${noteFor(messages.length)}` : '');
+    const chunks = Math.ceil(full.length / 4000);
+    if (pagesFetched + chunks + 2 <= budget) break;
+    messages = messages.slice(1);
+  }
+
   const out = messages.map((m, i) => `${i + 1}. ${m}`).join('\n\n');
-  return client.sendText(chatId, `📢 @${chan} — آخرین پیام‌ها:\n\n${out}`);
+  const suffix = messages.length < requested ? `\n\n${noteFor(messages.length)}` : '';
+  return client.sendText(chatId, `${header}${out}${suffix}`);
 }
 
-// Returns up to `count` text messages, oldest to newest. Messages without text
-// (media only) are skipped and do not count toward `count`.
+// Returns up to `count` text messages, oldest to newest, plus how many page
+// fetches it took (for the subrequest budget in handleTg). Messages without
+// text (media only) are skipped and do not count toward `count`.
 export async function collectMessages(chan, count) {
   const byId = new Map();
   let before = null;
+  let pagesFetched = 0;
 
   for (let page = 0; page < MAX_PAGES; page++) {
     let posts;
     try {
       posts = parsePage(await fetchPage(chan, before));
+      pagesFetched++;
     } catch (e) {
       if (page === 0) throw e;
       break; // keep what the earlier pages gave
@@ -58,11 +80,12 @@ export async function collectMessages(chan, count) {
     before = Math.min(...byId.keys());
   }
 
-  return [...byId.values()]
+  const messages = [...byId.values()]
     .filter((p) => p.text)
     .sort((a, b) => a.id - b.id)
     .slice(-count)
     .map((p) => p.text);
+  return { messages, pagesFetched };
 }
 
 async function fetchPage(chan, before) {
