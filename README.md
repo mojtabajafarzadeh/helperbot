@@ -25,14 +25,21 @@ updates queue is provisioned the same way (named `<worker-name>-updates`; see th
 this template, and nothing else is required: no CLI, no local `wrangler` install, and no
 manual resource creation on this path.
 
-1. **No fields to fill in.** The setup page asks for nothing: `[vars]` in
-   `wrangler.toml` is empty and `.dev.vars.example` has no uncommented names,
-   because the Deploy button turns every such name into a **required** field and
-   blocks the deploy until it is filled. So the Worker deploys as-is; everything
-   below is optional and is added afterwards under
-   **Workers & Pages → helperbot → Settings → Variables and Secrets** (or with
-   `npx wrangler secret put <NAME>`). A platform becomes active only when both
-   its token and webhook secret are set.
+> ⚠️ **Deploying is only step 1 of 3.** The one-click deploy brings the Worker up with
+> **no platform connected** — an empty "Runtime variables and secrets" table is expected
+> at that point, not a bug. The bot does nothing until you also (2) add the platform
+> secrets below, and (3) register the webhooks. Both take a few minutes and are listed
+> in order; skip either one and the bot stays silent.
+
+1. **Add the platform secrets (required to activate a platform).** The setup page asks
+   for nothing: `[vars]` in `wrangler.toml` is empty and `.dev.vars.example` has no
+   uncommented names, because the Deploy button turns every such name into a
+   **required** field and blocks the deploy until it is filled. So add the secrets
+   **after** the deploy, under
+   **Workers & Pages → your Worker → Settings → Variables and Secrets**
+   (button **Add variable**, type **Secret**), or with
+   `npx wrangler secret put <NAME>`. A platform becomes active only when **both** its
+   token and webhook secret are set; set just one and that platform stays off.
 
    | Name | Value |
    | --- | --- |
@@ -53,11 +60,14 @@ manual resource creation on this path.
    With no IDs configured the bot stays in private mode — it still answers `/id`, but
    unlisted users get no reply and trigger no outbound work.
 
-2. **Register the webhooks once per platform.** Replace `YOUR_WORKER_URL` with the
-   deployed Worker's address and run the matching command. Each call goes through the
-   Worker, so it needs no local network and no CLI. `/setup` is a **GET** endpoint —
-   it returns 404 for a POST. The Worker derives the webhook URL from the request host,
-   so no worker-URL secret needs to be configured first.
+2. **Register the webhooks once per platform (required).** Deploying does not connect
+   Telegram/Bale by itself — without this step the platform never delivers updates to
+   the Worker, even with its secrets set. Replace `YOUR_WORKER_URL` with the deployed
+   Worker's address and run the matching command, for each platform you enabled in
+   step 1. Each call goes through the Worker, so it needs no local network and no CLI.
+   `/setup` is a **GET** endpoint — it returns 404 for a POST. The Worker derives the
+   webhook URL from the request host, so no worker-URL secret needs to be configured
+   first.
 
    ```bash
    # Telegram
