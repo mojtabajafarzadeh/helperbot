@@ -1,11 +1,12 @@
 export function parseCommand(text) {
   // An optional @botname suffix is accepted, as group chats send /cmd@botname.
-  const m = text.match(/^\/(dl|html|tg|gh)(?:@\w+)?\s+(.+)$/i);
+  // [\s\S] lets a multi-line paste parse; only the first tokens are used below.
+  const m = text.match(/^\/(dl|html|tg|gh)(?:@\w+)?\s+([\s\S]+)$/i);
   if (!m) return null;
   const name = m[1].toLowerCase();
   const rest = m[2].trim();
 
-  if (name === 'dl') return { name, args: { url: rest } };
+  if (name === 'dl') return { name, args: { url: rest.split(/\s+/)[0] } };
 
   if (name === 'html') {
     const parts = rest.split(/\s+/);
@@ -16,18 +17,51 @@ export function parseCommand(text) {
 
   if (name === 'tg') {
     const parts = rest.split(/\s+/);
-    const channel = parts[0].replace(/^@/, '').replace(/[^\w_]/g, '');
+    const channel = normalizeChannel(parts[0]);
+    if (!/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(channel ?? '')) return { name, error: true };
     const count = parts[1] ? clampInt(parts[1], 1, 100, 20) : 20;
     return { name, args: { channel, count } };
   }
 
   if (name === 'gh') {
-    const repo = rest.split(/\s+/)[0];
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return { name, error: true };
+    const repo = normalizeRepo(rest.split(/\s+/)[0]);
+    if (!repo) return { name, error: true };
     return { name, args: { repo } };
   }
 
   return null;
+}
+
+// Accepts @chan, chan, t.me/chan, https://t.me/s/chan?before=10 and
+// telegram.me/chan (with or without a scheme); returns the bare username.
+function normalizeChannel(token) {
+  if (!token) return null;
+  let t = token.replace(/^@/, '');
+  // A botname suffix pasted after the channel (@chan@bot) is not part of it.
+  t = t.split('@')[0];
+  t = t.replace(/^https?:\/\//i, '');
+  t = t.replace(/^(?:www\.)?(?:t\.me|telegram\.me|telegram\.dog)\//i, '');
+  t = t.replace(/^s\//i, '');
+  t = t.split(/[/?#]/)[0];
+  return t || null;
+}
+
+// Accepts owner/repo, full github.com URLs (with .git or a /tree/<branch> tail)
+// and returns a clean owner/repo, or null for anything unsafe.
+function normalizeRepo(token) {
+  if (!token) return null;
+  let t = token.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
+  t = t.replace(/^github\.com\//i, '');
+  const parts = t.split('/').filter(Boolean);
+  if (parts.length < 2) return null;
+  const [owner, rawRepo] = parts;
+  const repo = rawRepo.replace(/\.git$/i, '');
+  if (!validRepoPart(owner) || !validRepoPart(repo)) return null;
+  return `${owner}/${repo}`;
+}
+
+function validRepoPart(s) {
+  return /^[\w.-]+$/.test(s) && !s.startsWith('.') && s !== '..';
 }
 
 function clampInt(v, min, max, def) {

@@ -1,5 +1,35 @@
 import { describe, it, expect } from 'vitest';
-import { safeName } from '../src/lib/util.js';
+import { safeName, parseCommand } from '../src/lib/util.js';
+
+describe('parseCommand user input table', () => {
+  // [input, expected parseCommand output]
+  const CASES = [
+    ['/dl https://example.com/f.zip', { name: 'dl', args: { url: 'https://example.com/f.zip' } }],
+    ['/dl https://example.com/a.zip\nhttps://example.com/b.zip', { name: 'dl', args: { url: 'https://example.com/a.zip' } }],
+    ['/html https://example.com\n5', { name: 'html', args: { url: 'https://example.com', pages: 5 } }],
+    ['/html https://example.com 5\nextra-junk', { name: 'html', args: { url: 'https://example.com', pages: 5 } }],
+    ['/tg varzesh3', { name: 'tg', args: { channel: 'varzesh3', count: 20 } }],
+    ['/tg @varzesh3 40', { name: 'tg', args: { channel: 'varzesh3', count: 40 } }],
+    ['/tg https://t.me/varzesh3', { name: 'tg', args: { channel: 'varzesh3', count: 20 } }],
+    ['/tg https://t.me/s/varzesh3?before=10 5', { name: 'tg', args: { channel: 'varzesh3', count: 5 } }],
+    ['/tg t.me/varzesh3', { name: 'tg', args: { channel: 'varzesh3', count: 20 } }],
+    ['/TG varzesh3', { name: 'tg', args: { channel: 'varzesh3', count: 20 } }],
+    ['/tg varzesh3@helperbot 7', { name: 'tg', args: { channel: 'varzesh3', count: 7 } }],
+    ['/tg@helperbot varzesh3', { name: 'tg', args: { channel: 'varzesh3', count: 20 } }],
+    ['/tg !!!', { name: 'tg', error: true }],
+    ['/tg ab', { name: 'tg', error: true }],
+    ['/gh owner/repo', { name: 'gh', args: { repo: 'owner/repo' } }],
+    ['/gh https://github.com/owner/repo', { name: 'gh', args: { repo: 'owner/repo' } }],
+    ['/gh github.com/owner/repo.git', { name: 'gh', args: { repo: 'owner/repo' } }],
+    ['/gh https://github.com/owner/repo/tree/main', { name: 'gh', args: { repo: 'owner/repo' } }],
+    ['/gh ../..', { name: 'gh', error: true }],
+    ['/gh .hidden/repo', { name: 'gh', error: true }],
+    ['/gh owner/.repo', { name: 'gh', error: true }],
+  ];
+  it.each(CASES)('%s', (input, expected) => {
+    expect(parseCommand(input)).toEqual(expected);
+  });
+});
 
 describe('safeName', () => {
   it('keeps Persian letters and digits', () => {

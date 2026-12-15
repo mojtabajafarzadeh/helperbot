@@ -116,6 +116,14 @@ async function handleJob(env, job) {
     );
   }
 
+  if (cmd.error) {
+    const hint =
+      cmd.name === 'tg'
+        ? 'نام کانال معتبر نیست؛ مثال: /tg varzesh3'
+        : 'فرمت ریپو درست نیست؛ مثال: /gh owner/repo';
+    return client.sendText(chatId, hint);
+  }
+
   if (mode === 'public' && !admin && RATE_LIMITED.has(cmd.name)) {
     const rl = await checkRateLimit(env, platform, String(userId ?? chatId));
     if (!rl.allowed) {
