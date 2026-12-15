@@ -21,7 +21,7 @@ Click the button above, sign in to Cloudflare and choose **Save and deploy**. Cl
 forks this repository into your GitHub account and deploys the Worker. The `BOT_KV`
 namespace binding in `wrangler.toml` deliberately omits its namespace id, so Wrangler
 automatically provisions (and links) a namespace for it in your account on deploy; the
-`helperbot-updates` queue is provisioned the same way. No account-specific ids live in
+updates queue is provisioned the same way (named `<worker-name>-updates`; see the note below). No account-specific ids live in
 this template, and nothing else is required: no CLI, no local `wrangler` install, and no
 manual resource creation on this path.
 
@@ -102,7 +102,7 @@ npm run deploy
 
 - The `BOT_KV` binding omits `id`/`preview_id` on purpose, so Wrangler automatically
   provisions and links a KV namespace in your account on `npm run deploy` (pin requires
-  Wrangler `>= 4.45.0`; this repo locks `4.171.1`). A `helperbot-updates` queue is
+  Wrangler `>= 4.45.0`; this repo locks `4.171.1`). A `<worker-name>-updates` queue is
   provisioned the same way on deploy. If you prefer an existing namespace, add its real
   `id`/`preview_id` to the binding in `wrangler.toml` yourself.
 - Then run the same `/setup` calls as in step 2.
@@ -121,7 +121,7 @@ Telegram with its own token and secret is registered by `/setup?platform=tg`.
 
 ## Background processing
 
-The webhook checks the request, puts the command on a Cloudflare Queue and returns 200 at once, so slow downloads never hold the webhook open. The queue consumer runs the command and sends a short "processing" message first. The `helperbot-updates` queue is provisioned by the Deploy to Cloudflare button, or created once in the dashboard for a manual deploy.
+The webhook checks the request, puts the command on a Cloudflare Queue and returns 200 at once, so slow downloads never hold the webhook open. The queue consumer runs the command and sends a short "processing" message first. The queue is named `<worker-name>-updates` and provisioned by the Deploy to Cloudflare button, or created once in the dashboard for a manual deploy. A queue can have only one consumer, so each deployed Worker needs its own queue: when the Deploy Button names the Worker after the fork (for example `helperbot4`), set both queue blocks in `wrangler.toml` to `<worker-name>-updates` before deploying — reusing another Worker's queue fails with error 11004 ("already has a consumer").
 
 - A redelivered update (same platform and `update_id`) is not run again once it has finished. This uses `BOT_KV`; without the namespace, every delivery runs.
 - A command that fails is answered with a Persian error message by the handler (best effort — a failed reply is logged, not rethrown) and then acknowledged. The queue does not run it again, so a file is never sent twice because a later reply failed.

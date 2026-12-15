@@ -16,10 +16,14 @@ compatibility_date = "2024-11-01"
 # Each update costs about 3 operations (write, read, delete), so the free daily allowance
 # covers roughly 3,000 updates. Workers Paid adds 1M operations/month.
 # CPU limit: 10 ms on Free (HTTP requests); /html, /tg and /dl need more on Paid.
-# The queue name is written explicitly in both blocks and must stay identical; the
-# consumer must read the queue the producer writes to. src/index.js reaches the queue
-# only through the UPDATES binding, so the name is free to change as long as both blocks
-# change together.
+# The queue name must be UNIQUE per deployed Worker, and identical in both blocks
+# below: a queue can have only ONE consumer (error 11004), so a second deployment
+# of this template in the same account must not reuse the first one's queue.
+# The Deploy Button forks the repo and names the Worker after the fork
+# (helperbot, helperbot2, ...), so keep `name` in sync with the queue name:
+# use "<worker-name>-updates" for BOTH blocks, e.g. worker "helperbot4" needs
+# queue "helperbot4-updates". src/index.js reaches the queue only through the
+# UPDATES binding, so renaming the queue needs no code change.
 [[queues.producers]]
 queue = "helperbot-updates"
 binding = "UPDATES"
