@@ -63,8 +63,10 @@ export function decodeHtml(s) {
 }
 
 export function safeName(s, fallback = 'file') {
-  const clean = s.replace(/[^\w.-]+/g, '_').replace(/_{2,}/g, '_');
-  return clean || fallback;
+  // \p{L}/\p{N} keep non-ASCII letters (e.g. Persian) instead of turning them into '_'.
+  const clean = s.replace(/[^\p{L}\p{N}._-]+/gu, '_').replace(/_{2,}/g, '_');
+  // A name made only of underscores and dots is no name at all.
+  return /^[\p{L}\p{N}]/u.test(clean) ? clean : fallback;
 }
 
 export function bytesToMB(n) {

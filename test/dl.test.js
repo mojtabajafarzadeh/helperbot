@@ -65,6 +65,16 @@ describe('/dl file name', () => {
     expect(uploadedName(client)).toBe('archive.zip');
   });
 
+  it('keeps a Persian RFC 5987 filename intact', async () => {
+    const fa = encodeURIComponent('گزارش-سالانه.pdf');
+    fetchMock.mockResolvedValue(
+      file('pdf', { 'content-disposition': `attachment; filename*=UTF-8''${fa}` })
+    );
+    const client = fakeClient();
+    await handleDl(client, 1, cmd(), {});
+    expect(uploadedName(client)).toBe('گزارش-سالانه.pdf');
+  });
+
   it('falls back to "file" when the header name is only dots', async () => {
     fetchMock.mockResolvedValue(
       file('x', { 'content-disposition': 'attachment; filename=".."' })
