@@ -59,6 +59,7 @@ manual resource creation on this path.
    | `ADMIN_BALE_IDS` *(variable, optional)* | comma-separated Bale admin user IDs |
    | `ALLOWED_BALE_IDS` *(variable, optional)* | comma-separated Bale allowed user IDs |
    | `RATE_LIMIT_PER_HOUR` *(variable, optional, default `10`)* | per-user public-mode requests per hour |
+| `MAX_FILE_MB` *(variable, optional, default `50`)* | largest file (MB) `/dl`, `/gh` and the `/html` mirror may hold; capped again per platform (Bale's official limit is unconfirmed, so the same 50 MB applies) |
 
    No `WORKER_URL` is needed during setup: `/setup` derives this Worker's public URL
    from the request itself, so it never asks you to enter an address that only exists

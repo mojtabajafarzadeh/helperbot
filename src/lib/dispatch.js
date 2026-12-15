@@ -4,6 +4,7 @@ import { handleTg } from '../handlers/tg.js';
 import { handleGh } from '../handlers/gh.js';
 import { makeClient } from './telegram.js';
 import { PLATFORMS } from './platforms.js';
+import { maxUploadBytesFor } from './net.js';
 import { parseCommand } from './util.js';
 import {
   MODES,
@@ -172,7 +173,11 @@ async function handleJob(env, job, meta = {}) {
   }
 
   // In public mode, /dl and /html refuse private and self-hosted targets.
-  const opts = { guard: mode === 'public', selfHost: job.selfHost };
+  const opts = {
+    guard: mode === 'public',
+    selfHost: job.selfHost,
+    maxBytes: maxUploadBytesFor(platform, env, cfg.maxUploadBytes),
+  };
 
   try {
     switch (cmd.name) {
@@ -186,7 +191,7 @@ async function handleJob(env, job, meta = {}) {
         await handleTg(client, chatId, cmd);
         break;
       case 'gh':
-        await handleGh(client, chatId, cmd);
+        await handleGh(client, chatId, cmd, opts);
         break;
       default:
         await client.sendText(chatId, 'دستور ناشناخته.');

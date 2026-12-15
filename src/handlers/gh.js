@@ -3,7 +3,7 @@ import { readLimitedParts, partsSize } from '../lib/net.js';
 
 // codeload serves the repository's default branch at /zip/HEAD, so no API lookup is
 // needed (it also avoids api.github.com's rate limit and an extra subrequest).
-export async function handleGh(client, chatId, cmd) {
+export async function handleGh(client, chatId, cmd, opts = {}) {
   if (cmd.error) {
     return client.sendText(chatId, 'فرمت ریپو باید owner/repo باشد.');
   }
@@ -14,7 +14,7 @@ export async function handleGh(client, chatId, cmd) {
   if (!res.ok)
     return client.sendText(chatId, `کلون ناموفق: HTTP ${res.status}`);
 
-  const parts = await readLimitedParts(res);
+  const parts = await readLimitedParts(res, opts.maxBytes);
   const size = partsSize(parts);
   const filename = `${owner}-${repo}.zip`;
   return client.sendDocumentBytes(

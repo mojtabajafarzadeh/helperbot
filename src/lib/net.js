@@ -81,6 +81,19 @@ export function makeBudget(max) {
 // Largest file the bot will download or upload (Bot API document limit).
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
+// Effective upload cap for one platform: MAX_FILE_MB (a positive integer, plain
+// env var) overrides the default, and the per-platform Bot API limit caps it
+// from above. Invalid values fall back to the default instead of blocking.
+export function maxUploadBytesFor(platform, env = {}, platformCap = MAX_UPLOAD_BYTES) {
+  const raw = env?.MAX_FILE_MB;
+  let bytes = MAX_UPLOAD_BYTES;
+  if (raw != null && String(raw).trim() !== '') {
+    const mb = Number(String(raw).trim());
+    if (Number.isInteger(mb) && mb > 0) bytes = mb * 1024 * 1024;
+  }
+  return Math.min(bytes, platformCap);
+}
+
 export class TooLargeError extends Error {
   constructor(message = 'فایل بزرگ‌تر از ۵۰ مگابایت است و ارسال نمی‌شود.') {
     super(message);

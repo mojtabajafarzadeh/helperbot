@@ -26,7 +26,7 @@ export async function handleDl(client, chatId, cmd, opts = {}) {
   if (!res.ok)
     return client.sendText(chatId, `دانلود ناموفق: HTTP ${res.status}`);
 
-  const parts = await readLimitedParts(res);
+  const parts = await readLimitedParts(res, opts.maxBytes);
   const size = partsSize(parts);
   const name = fileName(res, finalUrl);
   return client.sendDocumentBytes(

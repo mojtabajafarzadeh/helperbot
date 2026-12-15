@@ -12,7 +12,9 @@ import {
 // every fetch (redirects included) counts, so the fetch budget is kept below that,
 // with room left for the messenger calls. Total bytes keep the zip within upload size.
 const MAX_FETCHES = 30;
-const MAX_TOTAL_BYTES = Math.floor(MAX_UPLOAD_BYTES * 0.8);
+// The total mirror size is 80% of the effective cap, so the zip stays sendable.
+const totalBytesCapFor = (maxBytes) =>
+  Math.floor((maxBytes ?? MAX_UPLOAD_BYTES) * 0.8);
 // Static files: fetched after the requested pages, with whatever budget is left.
 const ASSET_RE = /\.(css|js|mjs|map|json|woff2?|ttf|eot)$/i;
 
@@ -36,6 +38,7 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
     return client.sendText(chatId, 'فقط لینک http/https مجاز است.');
   }
   const maxPages = cmd.args.pages;
+  const maxTotalBytes = totalBytesCapFor(opts.maxBytes);
 
   const files = {};
   const visited = new Set();
@@ -103,7 +106,7 @@ export async function handleHtml(client, chatId, cmd, opts = {}) {
 
     let bytes;
     try {
-      bytes = await readLimited(res, MAX_TOTAL_BYTES - totalBytes);
+      bytes = await readLimited(res, maxTotalBytes - totalBytes);
     } catch {
       break; // total byte cap reached
     }
