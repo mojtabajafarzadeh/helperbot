@@ -20,26 +20,76 @@ A Telegram/Bale bot running on **Cloudflare Workers** — a bridge between your 
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/mojtabajafarzadeh/helperbot)
 
-Click the button above, sign in to Cloudflare and choose **Save and deploy**. Cloudflare
-forks this repository into your GitHub account and deploys the Worker. The `BOT_KV`
-namespace binding in `wrangler.toml` deliberately omits its namespace id, so Wrangler
-automatically provisions (and links) a namespace for it in your account on deploy; the
-updates queue is provisioned the same way (named `<worker-name>-updates`; see the note below). No account-specific ids live in
-this template, and nothing else is required: no CLI, no local `wrangler` install, and no
-manual resource creation on this path.
+Do these steps **in order**. The button only creates the Worker — the bot stays
+silent until steps 3–5 are also done.
 
-> ⚠️ **Deploying is only step 1 of 3.** The one-click deploy brings the Worker up with
-> **no platform connected** — an empty "Runtime variables and secrets" table is expected
-> at that point, not a bug. The bot does nothing until you also (2) add the platform
-> secrets below, and (3) register the webhooks. Both take a few minutes and are listed
-> in order; skip either one and the bot stays silent.
->
-> ⚠️ **Make sure the `*.workers.dev` route is on.** Right after the deploy, open the
-> Worker → **Domains** and check that the toggle next to your
-> `<worker>.workers.dev` address is enabled. The template sets `workers_dev = true`,
-> but a Deploy Button deployment can still leave that toggle off — then webhook
-> requests never reach the Worker and the bot stays silent, even after a successful
-> `/setup`. Turn the toggle on and re-run the webhook registration in step 2.
+1. **Run the build.**
+   1. Click the button above, sign in to Cloudflare and choose **Save and deploy**.
+      Cloudflare forks this repository into your account and builds the Worker.
+   2. The setup page asks for **nothing** — leave every field empty. `[vars]` in
+      `wrangler.toml` is empty and `.dev.vars.example` has no uncommented names on
+      purpose, because the button turns every such name into a **required** field
+      that blocks the deploy until it is filled.
+   3. Wait for the build/deploy to finish. The Worker comes up with **no platform
+      connected** and an empty "Runtime variables and secrets" table — that is
+      expected at this point, not a bug. The `BOT_KV` namespace and the updates
+      queue (`<worker-name>-updates`) are provisioned automatically.
+
+2. **Turn on the Production Worker URL.** Open your Worker →
+   **Domains** and enable the toggle next to **Worker URL → Production**
+   (`<worker>.workers.dev`). The template sets `workers_dev = true`, but a button
+   deployment can leave that toggle off; then webhook posts never reach the Worker
+   and the bot stays silent even after a successful `/setup`.
+
+3. **Set the variables for the platform you want** (Telegram, Bale, or both).
+   Under **Workers & Pages → your Worker → Settings → Variables and Secrets**,
+   click **Add variable** for each row of the platform(s) you use and choose
+   **Deploy**. A platform is active only when **both** its token and webhook
+   secret are set; set just one and that platform stays off.
+
+   | Name | Type | Value |
+   | --- | --- | --- |
+   | `TG_BOT_TOKEN` | Secret | Telegram bot token from @BotFather |
+   | `TG_WEBHOOK_SECRET` | Secret | any random string; checked in the `X-Telegram-Bot-Api-Secret-Token` header |
+   | `BALE_BOT_TOKEN` | Secret | Bale bot token from Bale's @BotFather |
+   | `BALE_WEBHOOK_SECRET` | Secret | any random string; part of Bale's webhook path |
+
+   Optional variables (type **Variable**): `ADMIN_TG_IDS`, `ALLOWED_TG_IDS`,
+   `ADMIN_BALE_IDS`, `ALLOWED_BALE_IDS` (comma-separated numeric IDs — filled in
+   step 5), `RATE_LIMIT_PER_HOUR` (default `10`) and `MAX_FILE_MB` (default `50`;
+   the `/html` mirror total is 80% of it, and the per-platform cap still applies).
+   No `WORKER_URL` is needed: `/setup` derives this Worker's public URL from the
+   request itself.
+
+4. **Register the webhook once per platform.** Deploying does not connect
+   Telegram/Bale by itself — without this step the platform never delivers updates
+   to the Worker, even with its secrets set. Replace `YOUR_WORKER_URL` with the
+   deployed Worker's address (from step 2) and run the matching GET command for
+   each platform you enabled in step 3. Each call goes through the Worker, so it
+   needs no local network and no CLI. `/setup` is a **GET** endpoint — it returns
+   404 for a POST. A successful answer looks like `{"ok":true,"result":true}`.
+
+   ```bash
+   # Telegram
+   curl "https://YOUR_WORKER_URL/setup?platform=tg" \
+     -H "X-Setup-Key: YOUR_TG_WEBHOOK_SECRET"
+
+   # Bale (only if the BALE_* secrets are set)
+   curl "https://YOUR_WORKER_URL/setup?platform=bale" \
+     -H "X-Setup-Key: YOUR_BALE_WEBHOOK_SECRET"
+   ```
+
+   Run them again whenever a token or the Worker URL changes. Telegram's webhook
+   is accepted at `/webhook` and checked against `X-Telegram-Bot-Api-Secret-Token`
+   (401 on mismatch); Bale's lives at `/webhook/bale/<BALE_WEBHOOK_SECRET>`.
+
+5. **Allow your own account with `/id` then `ADMIN_*_IDS`.** With no IDs set, the
+   bot runs in private mode: it still answers `/id`, but unlisted users get no
+   reply and trigger no outbound work. So: (a) message the bot `/id` and copy the
+   numeric ID it answers; (b) add it as a **Variable** named `ADMIN_TG_IDS`
+   (Telegram) and/or `ADMIN_BALE_IDS` (Bale) in **Settings → Variables and
+   Secrets**, then **Deploy**; (c) message `/start` — the welcome text should
+   arrive. `ALLOWED_*_IDS` lists additional non-admin users the same way.
 
 1. **Add the platform secrets (required to activate a platform).** The setup page asks
    for nothing: `[vars]` in `wrangler.toml` is empty and `.dev.vars.example` has no
