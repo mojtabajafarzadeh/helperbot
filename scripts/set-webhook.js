@@ -10,8 +10,17 @@ const workerUrl = process.env[isBale ? 'BALE_WORKER_URL' : 'WORKER_URL'];
 const secret = process.env[isBale ? 'BALE_WEBHOOK_SECRET' : 'TG_WEBHOOK_SECRET'];
 const apiBase = isBale ? 'https://tapi.bale.ai' : 'https://api.telegram.org';
 
-if (!token || !workerUrl || (isBale && !secret)) {
-  console.error('مقادیر توکن و آدرس ورکر الزامی‌اند (برای بله، رمز وب‌هوک هم لازم است).');
+const secretName = isBale ? 'BALE_WEBHOOK_SECRET' : 'TG_WEBHOOK_SECRET';
+const tokenName = isBale ? 'BALE_BOT_TOKEN' : 'TG_BOT_TOKEN';
+const urlName = isBale ? 'BALE_WORKER_URL' : 'WORKER_URL';
+if (!secret) {
+  // The Worker rejects every webhook with 401 when its secret is unset, so
+  // registering without one would leave a silently dead bot.
+  console.error(`متغیر ${secretName} الزامی است؛ آن را در ورکر و همین دستور تنظیم کنید.`);
+  process.exit(1);
+}
+if (!token || !workerUrl) {
+  console.error(`متغیرهای ${tokenName} و ${urlName} الزامی‌اند.`);
   process.exit(1);
 }
 
@@ -19,7 +28,7 @@ if (!token || !workerUrl || (isBale && !secret)) {
 // Telegram gets the secret as secret_token and checks it against a header.
 const path = isBale ? `/webhook/bale/${encodeURIComponent(secret)}` : '/webhook';
 const body = { url: workerUrl.replace(/\/+$/, '') + path };
-if (!isBale && secret) body.secret_token = secret;
+if (!isBale) body.secret_token = secret;
 
 const res = await fetch(`${apiBase}/bot${token}/setWebhook`, {
   method: 'POST',
@@ -27,4 +36,15 @@ const res = await fetch(`${apiBase}/bot${token}/setWebhook`, {
   body: JSON.stringify(body),
 });
 
-console.log(await res.text());
+const text = await res.text();
+console.log(text);
+let data;
+try {
+  data = JSON.parse(text);
+} catch {
+  data = null;
+}
+if (!data || data.ok !== true) {
+  console.error('ثبت وب‌هوک ناموفق بود؛ پاسخ بالا را بررسی کنید.');
+  process.exit(1);
+}
