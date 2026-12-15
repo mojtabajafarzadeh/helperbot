@@ -5,6 +5,10 @@ compatibility_date = "2024-11-01"
 # and a Deploy Button deployment can leave its Domains toggle off, which makes the
 # bot silently unreachable (webhook posts never reach this Worker).
 workers_dev = true
+# Keep dashboard-set plain variables (e.g. ADMIN_*_IDS) across deploys: without this,
+# a later `wrangler deploy` or Workers Builds push would wipe them and the bot would
+# silently lock everyone out in private mode.
+keep_vars = true
 
 # The resources below are declared (not commented out) so the Deploy to Cloudflare button
 # can provision them in the deploying account and write the ids it creates back here:
