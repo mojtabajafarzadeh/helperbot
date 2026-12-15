@@ -24,9 +24,9 @@ const WELCOME = `🤖 به ربات دستیار خوش آمدید!
 1️⃣ دانلود فایل از لینک مستقیم:
 /dl https://example.com/file.zip
 
-2️⃣ میرور آفلاین وب‌سایت (مشابه wget به صورت ZIP):
+2️⃣ ذخیرهٔ HTML/CSS/JS صفحات یک سایت به‌صورت ZIP (تصاویر و لینک‌های داخلی ذخیره/بازنویسی نمی‌شوند):
 /html https://example.com
-🔹 تعیین تعداد صفحات خزش (۱ تا ۱۰ صفحه):
+🔹 تعیین تعداد صفحات (۱ تا ۱۰ صفحه):
 /html https://example.com 5
 
 3️⃣ خواندن پیام‌های آخر کانال تلگرام:
@@ -35,7 +35,9 @@ const WELCOME = `🤖 به ربات دستیار خوش آمدید!
 /tg varzesh3 40
 
 4️⃣ کلون ریپوی گیت‌هاب (فایل ZIP):
-/gh owner/repo`;
+/gh owner/repo
+
+برای دیدن شناسهٔ عددی خودتان دستور /id را بفرستید.`;
 
 const MODE_FA = { private: 'خصوصی', public: 'عمومی' };
 // Commands that do outbound work: they count against the public-mode rate limit

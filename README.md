@@ -10,10 +10,13 @@ A Telegram/Bale bot running on **Cloudflare Workers** — a bridge between your 
 
 | Command | What it does | Example |
 | --- | --- | --- |
-| `/dl <url>` | Download a file from a direct link | `/dl https://example.com/file.zip` |
-| `/html <url> [pages]` | Offline website mirror (ZIP, wget-style) | `/html https://example.com 5` |
-| `/tg <channel> [count]` | Read latest messages of a public channel | `/tg varzesh3 40` |
-| `/gh <owner/repo>` | Download a GitHub repo (ZIP) | `/gh owner/repo` |
+| `/start` | Show the welcome message | `/start` |
+| `/dl <url>` | Download a file from a direct link | `/dl https://example.com/f.zip` |
+| `/html <url> [pages]` | Store a site's HTML/CSS/JS pages as a ZIP (structured like a wget mirror; see Notes) | `/html https://example.com 5` |
+| `/tg <channel> [count]` | Read latest messages of a public Telegram channel | `/tg varzesh3 40` |
+| `/gh <owner/repo>` | Download a GitHub repo as ZIP | `/gh owner/repo` |
+| `/id` | Show your own user ID (works in both modes) | `/id` |
+| `/mode public\|private` | Switch access mode (admins only) | `/mode public` |
 
 ## One-click deploy
 
@@ -162,20 +165,64 @@ The webhook checks the request, puts the command on a Cloudflare Queue and retur
 
 ```
 src/
-  index.js              # webhook entry + command routing
+  index.js        # webhook + /setup + queue consumer
   lib/
-    telegram.js         # messenger API client (sendMessage/sendDocument)
-    util.js             # command parsing, decodeHtml, helpers
-  handlers/
-    dl.js               # /dl
-    html.js             # /html (crawl + zip with fflate)
-    tg.js               # /tg (t.me/s scraping)
-    gh.js               # /gh (codeload)
+    dispatch.js   # run one update: access, rate limit, command routing
+    access.js     # private/public mode, admin/allowed lists, rate limit
+    net.js        # checked fetch (redirects, SSRF guard, size caps)
+    platforms.js  # per-platform config (token, secret, API, webhook path)
+    telegram.js   # Bot API client (sendText/sendDocumentBytes)
+    util.js       # parseCommand, decodeHtml, safeName, safeEqual
+    constants.js  # MAX_ATTEMPTS and other shared tuning
+  handlers/       # dl.js html.js tg.js gh.js
+scripts/set-webhook.js   # register a webhook from the CLI (npm run deploy:webhook)
+test/                    # vitest suite
 ```
 
 ## Notes & limitations
 
-- **HTML mirror**: only same-origin HTML pages + internal links are crawled. The number is the maximum number of HTML pages saved (1–10), not a crawl depth; CSS/JS assets found on those pages are saved too and do not use up one of the requested pages — they are fetched after the pages, with whatever is left of the fetch budget, so a page full of stylesheets cannot starve the crawl. Each run makes at most 30 fetches (redirects and failures included) and stores at most 40 MB, staying within the Workers Free subrequest limit of 50 per invocation. Images/media are not crawled and internal links are not rewritten in the HTML (v2).
-- **/tg**: uses the public preview `t.me/s/<channel>`; private channels cannot be read. It returns the newest N messages (1–100), oldest first, reading older pages with `?before=` (at most 8 pages per command). Posts without text are skipped and line breaks are kept.
-- **Size/limits**: free Workers have response-size and execution-time limits; very large files may fail.
-- **/gh**: downloads the repository's default branch from `codeload.github.com/<owner>/<repo>/zip/HEAD`. No API call is made, so `master`, `develop` and other default branches all work.
+- **HTML mirror**: stores the HTML/CSS/JS pages of the same domain; images and media are not stored and links are not rewritten (rewriting links is not supported yet). The number is the maximum number of HTML pages saved (1–10), not a crawl depth; CSS/JS assets do not use up the page quota and are fetched after the pages with whatever budget remains — at most 30 fetches per run (redirects and failures included) and at most 80% of the file cap (default 50 MB, so 40 MB). Pages without an extension are stored as `<path>/index.html` so the mirror opens in a browser.
+- **/tg**: uses the public preview `t.me/s/<channel>`; private channels cannot be read. It returns the newest N messages (1–100), oldest first, reading older pages with `?before=` (at most 8 pages per command). Media-only posts are skipped; when fewer text messages are found, or the oldest ones are dropped to stay under the free-plan ceiling of 50 subrequests per invocation, the reply says so.
+- **Size/limits**: one file is capped at 50 MB by default (override with `MAX_FILE_MB`; the `/html` total is 80% of that), `/html` makes at most 30 fetches, `/tg` reads at most 8 pages, and free-plan Workers allow 50 subrequests per invocation. Very large files may still fail on CPU/memory.
+- **/gh**: downloads the repository's default branch from `codeload.github.com/<owner>/<repo>/zip/HEAD` (or a given `owner/repo` from a github.com URL). No API call is made, so `master`, `develop` and other default branches all work. A 404 answers "repo not found or private".
+- **SSRF guard**: the private/self-hosted target block applies **only in public mode**. In private mode the allow-listed users are trusted, so `/dl` and `/html` fetch whatever URL they give it.
+
+## Local development
+
+```bash
+cp .dev.vars.example .dev.vars   # then fill in the values you need locally
+npm ci
+npm run dev                      # wrangler dev
+npm test
+```
+
+## Registering a webhook from the CLI (optional)
+
+`/setup` (step 2 above) is the recommended path. The script does the same from
+your machine and needs the webhook secret for **both** platforms:
+
+```bash
+# Telegram
+TG_BOT_TOKEN=... WORKER_URL=https://<worker>.workers.dev TG_WEBHOOK_SECRET=... npm run deploy:webhook
+
+# Bale
+PLATFORM=bale BALE_BOT_TOKEN=... BALE_WORKER_URL=https://<worker>.workers.dev BALE_WEBHOOK_SECRET=... npm run deploy:webhook
+```
+
+It exits non-zero and prints the API answer when registration fails.
+
+## Troubleshooting
+
+- **The bot does not reply.** Check, in order: (1) the toggle next to your
+  `<worker>.workers.dev` address under **Domains** is on — an off toggle means
+  webhook posts never reach the Worker; (2) `/setup` was run (step 2) and
+  answered `ok:true`; (3) `getWebhookInfo` for the bot points at this Worker;
+  (4) `npx wrangler tail` shows `POST /webhook...` arriving when you message it.
+- **`/start` gets no reply in private mode.** You are not on an allow-list yet.
+  Send `/id` (answered for everyone), then add your ID as `ADMIN_<PLATFORM>_IDS`
+  in **Settings → Variables and Secrets**.
+- **Deploy fails with error 11004** ("queue already has a consumer"). Rename this
+  Worker's queue to `<worker-name>-updates` in both blocks of `wrangler.toml`.
+- **"پردازش ناموفق بود" (processing failed).** The run hit a CPU/memory limit or
+  died mid-command; the bot answers instead of staying silent or resending.
+  Retry with a smaller file/page count.
