@@ -4,8 +4,6 @@
 
 🇬🇧 English: [README.md](README.md)
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/mojtabajafarzadeh/helperbot)
-
 ## دستورات
 
 | دستور | کار | مثال |
@@ -19,6 +17,8 @@
 | `/mode public\|private` | تغییر حالت دسترسی (فقط مدیران) | `/mode public` |
 
 ## استقرار با یک کلیک
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/mojtabajafarzadeh/helperbot)
 
 روی دکمه بالا بزنید، وارد Cloudflare شوید و **Save and deploy** را انتخاب کنید. Cloudflare ریپو را در حساب GitHub شما fork می‌کند و ورکر را deploy می‌کند. binding فضای `BOT_KV` در `wrangler.toml` عمداً بدون شناسه‌ی namespace تعریف شده است تا هنگام deploy، Wrangler خودش یک namespace در حساب شما بسازد و به ورکر وصل کند؛ صف `<worker-name>-updates` هم به همین شکل ساخته می‌شود. هیچ شناسه‌ی مخصوص حسابی در این قالب نیست و کار دیگری لازم نیست: نه CLI، نه نصب `wrangler` روی سیستم و نه ساختن دستی منابع در این مسیر.
 

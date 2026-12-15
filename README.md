@@ -4,8 +4,6 @@ A Telegram/Bale bot running on **Cloudflare Workers** — a bridge between your 
 
 🇮🇷 فارسی: [README.fa.md](README.fa.md)
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/mojtabajafarzadeh/helperbot)
-
 ## Commands
 
 | Command | What it does | Example |
@@ -19,6 +17,8 @@ A Telegram/Bale bot running on **Cloudflare Workers** — a bridge between your 
 | `/mode public\|private` | Switch access mode (admins only) | `/mode public` |
 
 ## One-click deploy
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/mojtabajafarzadeh/helperbot)
 
 Click the button above, sign in to Cloudflare and choose **Save and deploy**. Cloudflare
 forks this repository into your GitHub account and deploys the Worker. The `BOT_KV`
