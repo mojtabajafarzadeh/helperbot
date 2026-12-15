@@ -1,3 +1,29 @@
+// ───── متغیرهای محیطی (env) که ورکر می‌خواند ─────
+// همه اختیاری‌اند: خالی گذاشتن هرکدام deploy را نمی‌شکند و آن بخش غیرفعال می‌ماند.
+// در داشبورد: Workers & Pages → helperbot → Settings → Variables and Secrets
+// یا با CLI: npx wrangler secret put <NAME>
+//
+// بایندینگ‌ها (توسط Wrangler ساخته می‌شوند، مقدار دستی نمی‌خواهند):
+//   BOT_KV   KV Namespace — حالت private/public، dedupe آپدیت‌ها و شمارنده rate-limit
+//   UPDATES  Queue        — صف پردازش پس‌زمینه؛ نامش باید <worker-name>-updates باشد
+//
+// سکرت‌های پلتفرم‌ها (هر پلتفرم فقط با هر دو مقدار با هم فعال می‌شود):
+//   TG_BOT_TOKEN        توکن ربات تلگرام از @BotFather
+//   TG_WEBHOOK_SECRET   رشته دلخواه؛ در هدر X-Telegram-Bot-Api-Secret-Token بررسی می‌شود
+//   BALE_BOT_TOKEN      توکن ربات بله از @BotFather بله
+//   BALE_WEBHOOK_SECRET رشته دلخواه؛ بخشی از مسیر وب‌هوک بله (/webhook/bale/<secret>)
+//
+// متغیرهای کنترل دسترسی (plain var، لیست شناسه عددی با کاما؛ دستور /id شناسه خودت را نشان می‌دهد):
+//   ADMIN_TG_IDS        شناسه ادمین‌های تلگرام
+//   ALLOWED_TG_IDS      شناسه کاربران مجاز تلگرام
+//   ADMIN_BALE_IDS      شناسه ادمین‌های بله
+//   ALLOWED_BALE_IDS    شناسه کاربران مجاز بله
+//   RATE_LIMIT_PER_HOUR سقف درخواست هر کاربر در ساعت در حالت public (پیش‌فرض: 10)
+//
+// اختیاری برای اسکریپت دستی/قدیمی (در حالت عادی لازم نیست؛ /setup آدرس را از خود درخواست می‌گیرد):
+//   WORKER_URL          آدرس عمومی ورکر برای تلگرام
+//   BALE_WORKER_URL     آدرس عمومی ورکر برای بله
+
 import { PLATFORMS, webhookPath } from './lib/platforms.js';
 import { processUpdate } from './lib/dispatch.js';
 import { safeEqual } from './lib/util.js';
