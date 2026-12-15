@@ -144,6 +144,7 @@ The webhook checks the request, puts the command on a Cloudflare Queue and retur
 - A command that fails is answered with a Persian error message by the handler (best effort — a failed reply is logged, not rethrown) and then acknowledged. The queue does not run it again, so a file is never sent twice because a later reply failed.
 - Only an exception that escapes the command handler — for example a reply that cannot be sent on `/id`, or the Worker dying before the message is acked — is retried, after 10 s and 20 s; the third delivery is acknowledged (`MAX_ATTEMPTS = 3` in `src/index.js`).
 - `max_retries = 3` in `wrangler.toml` is a backstop for a consumer that dies before it can ack; it does not add a fourth run of a command the handler already answered.
+- If a delivery dies mid-command (CPU/memory kill), the "processing" message is not repeated, and the next attempt answers with a failure note instead of running the command again — so a file is never sent twice. The same failure note is sent when the last delivery throws.
 - Each consumer invocation handles one update (`max_batch_size = 1`).
 - If the queue is unavailable, the webhook returns 503 so the messenger redelivers the update.
 

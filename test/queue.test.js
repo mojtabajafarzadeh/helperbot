@@ -136,4 +136,80 @@ describe('queued processing', () => {
     await deliverAll(worker, env);
     expect(env.BOT_KV.store.get('upd:tg:11')).toBe('1');
   });
+
+  it('writes a run marker before a rate-limited command', async () => {
+    const env = makeEnv();
+    env.UPDATES.sent.push(job(21));
+    await deliverAll(worker, env);
+    expect(env.BOT_KV.store.get('run:tg:21')).toBe('1');
+  });
+
+  it('does not announce processing again on a later attempt', async () => {
+    const env = makeEnv();
+    const msg = {
+      body: job(22),
+      attempts: 2,
+      ack: vi.fn(),
+      retry: vi.fn(),
+    };
+    await worker.queue({ messages: [msg] }, env);
+    const texts = callsTo('/sendMessage').map((c) => JSON.parse(c[1].body).text);
+    expect(texts.some((t) => t.includes('در حال پردازش'))).toBe(false);
+    expect(callsTo('/sendDocument')).toHaveLength(1);
+  });
+
+  it('answers with a failure message instead of rerunning when a run marker exists', async () => {
+    const env = makeEnv({ BOT_KV: fakeKV({ 'run:tg:23': '1' }) });
+    const msg = {
+      body: job(23),
+      attempts: 2,
+      ack: vi.fn(),
+      retry: vi.fn(),
+    };
+    await worker.queue({ messages: [msg] }, env);
+    expect(msg.ack).toHaveBeenCalled();
+    expect(msg.retry).not.toHaveBeenCalled();
+    expect(callsTo('/sendDocument')).toHaveLength(0);
+    const texts = callsTo('/sendMessage').map((c) => JSON.parse(c[1].body).text);
+    expect(texts.join('\n')).toContain('پردازش ناموفق بود');
+    expect(env.BOT_KV.store.get('upd:tg:23')).toBe('1');
+  });
+
+  it('still runs the command when KV is unavailable', async () => {
+    const env = makeEnv({
+      BOT_KV: {
+        get: async () => {
+          throw new Error('kv down');
+        },
+        put: async () => {
+          throw new Error('kv down');
+        },
+      },
+    });
+    env.UPDATES.sent.push(job(24));
+    await deliverAll(worker, env);
+    expect(callsTo('/sendDocument')).toHaveLength(1);
+  });
+
+  it('tells the user in Persian when the last attempt throws', async () => {
+    const env = makeEnv();
+    let first = true;
+    fetchMock.mockImplementation(async (url) => {
+      if (String(url).includes('api.telegram.org')) {
+        if (first) {
+          first = false;
+          throw new Error('network down');
+        }
+        return new Response(JSON.stringify({ ok: true, result: {} }), {
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response('file-bytes', { status: 200 });
+    });
+    const msg = { body: job(25, '/id'), attempts: 3, ack: vi.fn(), retry: vi.fn() };
+    await worker.queue({ messages: [msg] }, env);
+    expect(msg.ack).toHaveBeenCalled();
+    const texts = callsTo('/sendMessage').map((c) => JSON.parse(c[1].body).text);
+    expect(texts.join('\n')).toContain('پردازش ناموفق بود');
+  });
 });

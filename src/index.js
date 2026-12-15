@@ -26,10 +26,9 @@
 
 import { PLATFORMS, webhookPath } from './lib/platforms.js';
 import { processUpdate } from './lib/dispatch.js';
+import { makeClient } from './lib/telegram.js';
 import { safeEqual } from './lib/util.js';
-
-// Deliveries per update before it is dropped. Failed runs are retried with a growing delay.
-const MAX_ATTEMPTS = 3;
+import { MAX_ATTEMPTS } from './lib/constants.js';
 
 export default {
   // Webhook: validate the request, enqueue the update, return 200 at once.
@@ -60,13 +59,23 @@ export default {
         continue;
       }
       try {
-        await processUpdate(env, message.body);
+        await processUpdate(env, message.body, { attempt: message.attempts });
         message.ack();
       } catch (e) {
         console.error('update failed', e);
         if (message.attempts < MAX_ATTEMPTS) {
           message.retry({ delaySeconds: 10 * message.attempts });
         } else {
+          // Last delivery: tell the user once, best effort, then drop the update.
+          try {
+            const client = makeClient(cursor.api, env[cursor.token]);
+            await client.sendText(
+              job.chatId,
+              'پردازش ناموفق بود (احتمالاً به‌خاطر محدودیت منابع؛ فایل/صفحهٔ کوچک‌تری امتحان کنید).'
+            );
+          } catch (notifyErr) {
+            console.error('final failure notice failed', notifyErr);
+          }
           message.ack();
         }
       }

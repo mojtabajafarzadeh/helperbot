@@ -44,11 +44,33 @@ const PROCESSING = 'در حال پردازش درخواست شما، لطفاً 
 
 // Runs one queued update. Redeliveries are skipped once a run has finished. A run
 // that throws is not recorded, so the queue can retry it.
-export async function processUpdate(env, job) {
+export async function processUpdate(env, job, opts = {}) {
   const key = job.updateId == null ? null : `upd:${job.platform}:${job.updateId}`;
   if (key && (await seen(env, key))) return;
-  await handleJob(env, job);
+  const attempt = opts.attempt ?? 1;
+  // A run marker on a later attempt means the previous delivery died mid-command
+  // (CPU/memory kill): never rerun it, or a file could be sent twice.
+  if (attempt > 1 && key && (await seen(env, `run:${job.platform}:${job.updateId}`))) {
+    await notifyDeadRun(env, job);
+    await markSeen(env, key);
+    return;
+  }
+  await handleJob(env, job, { attempt });
   if (key) await markSeen(env, key);
+}
+
+// Best-effort failure notice for a run that died before it could answer.
+async function notifyDeadRun(env, job) {
+  const cfg = PLATFORMS[job.platform];
+  if (!cfg?.token || !env?.[cfg.token] || job.chatId == null) return;
+  try {
+    await makeClient(cfg.api, env[cfg.token]).sendText(
+      job.chatId,
+      'پردازش ناموفق بود (احتمالاً به‌خاطر محدودیت منابع؛ فایل/صفحهٔ کوچک‌تری امتحان کنید).'
+    );
+  } catch (e) {
+    console.error('dead-run notice failed', e);
+  }
 }
 
 // Deduplication is best effort: if KV is unbound or cannot be read or written, the
@@ -64,11 +86,16 @@ async function seen(env, key) {
 }
 
 async function markSeen(env, key) {
+  await putQuiet(env, key, '1', { expirationTtl: DEDUPE_TTL_SECONDS });
+}
+
+// Best-effort KV write: an unavailable store must never block the update itself.
+async function putQuiet(env, key, value, options) {
   if (!env?.BOT_KV) return;
   try {
-    await env.BOT_KV.put(key, '1', { expirationTtl: DEDUPE_TTL_SECONDS });
+    await env.BOT_KV.put(key, value, options);
   } catch (e) {
-    console.error('dedupe write failed', e);
+    console.error('kv write failed', e);
   }
 }
 
@@ -82,7 +109,8 @@ async function notify(client, chatId, text) {
   }
 }
 
-async function handleJob(env, job) {
+async function handleJob(env, job, meta = {}) {
+  const attempt = meta.attempt ?? 1;
   const { platform, chatId, userId, text } = job;
   const cfg = PLATFORMS[platform];
   if (!cfg?.token || !env?.[cfg.token]) return;
@@ -134,7 +162,14 @@ async function handleJob(env, job) {
     }
   }
 
-  if (RATE_LIMITED.has(cmd.name)) await notify(client, chatId, PROCESSING);
+  if (RATE_LIMITED.has(cmd.name)) {
+    // Marker first: if this delivery dies mid-command, the next attempt sees it
+    // and answers with the failure note instead of running the command again.
+    if (job.updateId != null) {
+      await putQuiet(env, `run:${platform}:${job.updateId}`, '1', { expirationTtl: 600 });
+    }
+    if (attempt === 1) await notify(client, chatId, PROCESSING);
+  }
 
   // In public mode, /dl and /html refuse private and self-hosted targets.
   const opts = { guard: mode === 'public', selfHost: job.selfHost };
